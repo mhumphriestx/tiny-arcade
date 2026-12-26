@@ -1,5 +1,5 @@
 ﻿const T=THREE, canvas=$('art'),scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,220)
-const instructions=['Aim with the mouse and click to pop!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down']
+const instructions=['Aim with the mouse and click to pop!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Hold the left mouse button to draw. Click Clear to start again!']
 let renderer,mode=-1,playing=false,muted=false,audio,w,h,x=.5,y=.5,time=0,score=0,particles=[],objects=[],hero,prop,track=[],distance=0,kick=0
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v))
 function resize(){
@@ -68,6 +68,8 @@ function crash(){
  source.connect(audio.destination)
  source.start()
 }
+const ouch=new Audio('ouch.wav')
+ouch.volume=.65
 const cheers=['whoa','boom','amazing'].map(name=>{
  const clip=new Audio(name+'.wav')
  clip.volume=.55
@@ -76,7 +78,7 @@ const cheers=['whoa','boom','amazing'].map(name=>{
 let lastCheer,nextCheer=0
 const remainingCheers=[]
 function cheer(){
- if(muted||!playing||time<nextCheer||(lastCheer&&!lastCheer.paused))return
+ if(muted||!playing||time<nextCheer||!ouch.paused||(lastCheer&&!lastCheer.paused))return
  // Play each line once per round and avoid repeats across round boundaries.
  if(!remainingCheers.length)remainingCheers.push(...cheers)
  const choices=remainingCheers.filter(clip=>clip!==lastCheer)
@@ -88,7 +90,7 @@ function cheer(){
 }
 function stopClips(){
  stopBoostSound()
- quack.pause()
+ quack.pause();ouch.pause()
  lastCheer?.pause()
  nextCheer=0
 }
@@ -112,7 +114,7 @@ $('music').onclick=()=>{
 // Model the propeller and piston pulses together so the pitch follows flight.
 let motor
 function syncMotor(){
- if(!audio||mode<1||!playing||muted){
+ if(!audio||mode<1||mode===3||!playing||muted){
   if(motor){
    const {shaft,level}=motor
    level.gain.setTargetAtTime(0,audio.currentTime,.012)
@@ -188,6 +190,7 @@ document.addEventListener('mousemove',e=>{
  if(!playing||touchPlay)return
  x=clamp(x+e.movementX/Math.min(w,1150)*1.25)
  y=clamp(y+e.movementY/Math.min(h,780)*1.15)
+ if(mode===3)drawTo(x*w,y*h)
 })
 document.addEventListener('mousedown',e=>{if(playing)e.preventDefault()})
 document.addEventListener('auxclick',e=>{if(playing)e.preventDefault()})
@@ -197,7 +200,7 @@ document.querySelectorAll('.card').forEach((button,i)=>button.onclick=e=>{
  touchPlay=e.pointerType==='touch'||e.pointerType==='pen'||(!e.pointerType&&matchMedia('(pointer:coarse)').matches)
  mode=i;$('menu').hidden=true
  try{
-  if(!renderer){
+  if(mode!==3&&!renderer){
    renderer=new T.WebGLRenderer({canvas:$('world'),alpha:true,antialias:true})
    renderer.setPixelRatio(Math.min(devicePixelRatio,touchPlay?1.25:1.6))
   }
@@ -578,10 +581,12 @@ function init(stage=0){
  camera.far=mode===2?roadLength+60:220
  camera.updateProjectionMatrix()
  scene.fog=mode===2?new T.Fog(0xff9797,75,roadLength-18):mode===1?new T.Fog(0xbfedff,38,136):null
+ if(mode===3)return
  if(mode===0){
+  blast=null
   for(let i=0;i<11;i++){
    const m=ball(scene,[0xff1545,0x8031ff,0xffad00,0x00c663,0x1670ff,0xff329a][i%6],0,0,0,1)
-   objects.push({m,x:(i%6+.54+(i>=6?.44:0))/6,y:.14+((i*7)%11)/11,rate:.035+.008*(i%4),phase:i})
+   objects.push({m,x:(i%6+.54+(i>=6?.44:0))/6,y:.14+((i*7)%11)/11,rate:balloonRate(i),phase:i})
   }
  }else if(mode===1){
   const player=plane()
@@ -628,7 +633,13 @@ function init(stage=0){
 }
 function celebrate(a,b,ringIndex){
  score++
- if(mode===0){balloonPop();cheer()}
+ if(mode===0){
+  balloonPop();cheer()
+  if(score===blackThreshold){
+   const m=ball(scene,0x06060c,0,0,0,1)
+   objects.push({m,black:true,x:.15+Math.random()*.7,y:1.1,rate:.095,phase:11})
+  }
+ }
  else if(mode===2){performanceChange(1);coinChime();if(score===stageGoal)startFinish()}
  else beep(540,1180,.24)
  if(mode===1){
@@ -664,17 +675,68 @@ function celebrate(a,b,ringIndex){
  }
  for(let i=0;i<32;i++)particles.push({a,b,vx:Math.random()*470-235,vy:Math.random()*440-310,life:.76,c:['#fff','#ffcf10','#ff3068','#18ffd5','#9942ff'][i%5]})
 }
-document.addEventListener('mouseup',e=>{if(!touchPlay&&e.button===0)firing=false})
+document.addEventListener('mouseup',e=>{if(!touchPlay&&e.button===0){firing=false;endStroke()}})
 canvas.addEventListener('mousedown',e=>{
  if(!playing||touchPlay)return
+ if(mode===3&&e.button===0)markerDown()
  if(mode===1&&armed&&e.button===0){firing=true;burst=3}
  if(mode)return
  popAtAim()
 })
+const blackThreshold=15
+let blast=null
+function balloonRate(i){
+ // Keep a mix of easy targets and quicker balloons on every pass.
+ return [.04,.078,.132,.055,.106][i%5]*(.87+Math.random()*.26)
+}
+function resetBalloon(o){
+ o.y=o.black?1.48:1.14
+ o.rate=o.black ? .095:balloonRate(o.phase)
+ if(o.black)o.x=.13+Math.random()*.74
+ o.r=0
+}
+function explodeBalloon(o){
+ blast={a:o.a,b:o.b,r:o.r,start:time}
+ impactSound(true)
+ if(!muted){
+  lastCheer?.pause()
+  nextCheer=time+1
+  ouch.currentTime=0
+  ouch.play().catch(()=>{})
+ }
+ for(let i=0;i<62;i++){
+  const angle=i*2.4,speed=o.r*(3+Math.random()*11)
+  particles.push({a:o.a,b:o.b,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-h*.4,
+   life:.5+Math.random()*.5,spin:Math.random()*20-10,size:o.r*(.12+Math.random()*.22),
+   c:['#302944','#ff521a','#ffb000','#fff497'][i%4]})
+ }
+}
+function drawBlast(){
+ const {a,b,r,start}=blast,t=(time-start)/.8
+ if(t>=1){blast=null;return}
+ ctx.save()
+ ctx.globalAlpha=clamp((1-t)*3)
+ ctx.translate(a,b)
+ const radius=r*(1.25+2.4*Math.sqrt(t))
+ for(const [scale,color] of [[1,'#ff4917'],[.76,'#ffc600'],[.56,'#fff9bb']]){
+  ctx.beginPath()
+  for(let i=0;i<28;i++){
+   const angle=i*Math.PI/14,d=scale*radius*(i%2 ? .64:1)
+   ctx.lineTo(Math.cos(angle)*d,Math.sin(angle)*d)
+  }
+  ctx.fillStyle=color;ctx.fill()
+ }
+ badge('Ouch!',0,0,r*1.06,'center')
+ ctx.restore()
+}
 function popAtAim(){
  kick=.18
  const hit=objects.filter(o=>Math.hypot(o.a-x*w,(o.b-y*h)*.86)<o.r*1.36).sort((p,q)=>Math.hypot(p.a-x*w,p.b-y*h)-Math.hypot(q.a-x*w,q.b-y*h))[0]
- if(hit){celebrate(hit.a,hit.b);hit.y=1.18}
+ if(hit){
+  if(hit.black)explodeBalloon(hit)
+  else celebrate(hit.a,hit.b)
+  resetBalloon(hit)
+ }
  else beep(280,100)
 }
 function line(points,color,width){
@@ -686,11 +748,18 @@ function balloons(dt){
  const scale=2*Math.tan(55*Math.PI/360)*10/h
  kick=Math.max(0,kick-dt)
  for(const o of objects){
-  o.y-=dt*o.rate;if(o.y<-.16)o.y=1.16
+  o.y-=dt*o.rate;if(o.y<-.16)resetBalloon(o)
   const r=o.r=Math.min(w*.071,h*.088)*(1-.07*(o.phase%3))
   const a=o.a=clamp(w*o.x+Math.sin(time+o.phase)*r*.42,r,w-r),b=o.b=o.y*h
   o.m.position.set((a-w/2)*scale,(h/2-b)*scale,0)
   o.m.scale.set(r*scale,r*scale*1.18,r*scale*.32)
+  if(o.black){
+   ctx.save();ctx.translate(a,b);ctx.scale(r,r)
+   ctx.fillStyle='#ffdb2e'
+   ctx.beginPath()
+   for(const [u,v] of [[.06,-.63],[-.38,.09],[-.05,.09],[-.13,.64],[.38,-.13],[.07,-.13]])ctx.lineTo(u,v)
+   ctx.fill();ctx.restore()
+  }
   const base=b+r*1.17
   ctx.beginPath();ctx.moveTo(a,base);ctx.bezierCurveTo(a-32,base+r*.5,a+32,base+r,a,base+r*1.6)
   ctx.strokeStyle='#465080aa';ctx.lineWidth=2;ctx.stroke()
@@ -707,25 +776,25 @@ function balloons(dt){
 }
 function reticle(){
  const scale=clamp(Math.min(w,h)/770,.83,1.35)*(1+kick*.58)
- const ink='#162e71',colors=['#00e4ed','#ffce19','#ff3978','#a067ff']
+ const ink='#000'
  ctx.save()
  ctx.translate(x*w,y*h)
  ctx.scale(scale,scale)
  ctx.lineCap='round'
- for(const [color,width] of [[ink,14],['white',10],[null,6]]){
-  for(const accent of colors){
-   ctx.strokeStyle=color||accent
+ for(const [color,width] of [[ink,12],['white',7]]){
+  for(let i=0;i<4;i++){
+   ctx.strokeStyle=color
    ctx.lineWidth=width
    ctx.beginPath()
    ctx.arc(0,0,35,.32,Math.PI/2-.32)
    ctx.stroke()
-   line([21,0,48,0],color||accent,width)
+   line([21,0,48,0],color,width)
    ctx.rotate(Math.PI/2)
   }
  }
  oval(ctx,0,0,9,9,ink)
  oval(ctx,0,0,7,7,'white')
- oval(ctx,0,0,5,5,'#ff2367')
+ oval(ctx,0,0,5,5,'#f00')
  ctx.restore()
 }
 const curve=z=>race.theme.bends(z)
@@ -850,6 +919,7 @@ function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now
  if(!playing)return
  time+=dt;ctx.clearRect(0,0,w,h)
+ if(mode===3)return drawFrame()
  const speed=mode?travel(dt):balloons(dt)
  renderer.render(scene,camera)
  if(mode===2&&race.finish?.crossed){
@@ -869,7 +939,7 @@ function frame(now){
  if(mode===1&&score>=duckThreshold)flightHud(size)
  if(mode===2)raceHud(size,speed)
  if(time<4&&(mode!==2||!race.stage)){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
- if(mode===0)reticle()
+ if(mode===0){reticle();if(blast)drawBlast()}
 }
 requestAnimationFrame(frame)
 

@@ -1,6 +1,6 @@
 ﻿let touchPlay=false,toddler=false,drag=null,holdTimer=0,wake=null
 const parentPanel=$('settings'),contacts=new Map()
-const gameHint=()=>touchPlay?['Tap a balloon to pop it!','Drag to fly through the rings!','Drag to steer • Up for speed'][mode]:instructions[mode]
+const gameHint=()=>touchPlay?['Tap a balloon to pop it!','Drag to fly through the rings!','Drag to steer • Up for speed','Drag to draw. Tap Clear to start again!'][mode]:instructions[mode]
 if(navigator.maxTouchPoints)$('hint').textContent='Tap a game to play!'
 
 async function enterLandscape(){
@@ -19,6 +19,8 @@ async function updateWake(){
  }catch{}
 }
 function syncControls(){
+ $('clearPaper').hidden=!playing||mode!==3
+ $('clearPaper').classList.remove('aimed')
  $('parents').hidden=playing||toddler
  $('touchPause').hidden=!playing||!touchPlay||toddler
  $('corners').hidden=!toddler||parentPanel.open
@@ -45,7 +47,7 @@ document.addEventListener('fullscreenchange',()=>{
  if(!document.fullscreenElement&&touchPlay)pauseGame()
 })
 function clearTouch(){
- drag=null;contacts.clear()
+ endStroke();drag=null;contacts.clear()
  clearTimeout(holdTimer);holdTimer=0
  $('corners').classList.remove('holding')
 }
@@ -77,7 +79,7 @@ function checkCorners(){
  const size=Math.min(82,innerHeight*.22,innerWidth*.23)
  const both=points.some(p=>p.x<size&&p.y<size)&&points.some(p=>p.x>w-size&&p.y<size)
  if(both&&!holdTimer){
-  drag=null
+  endStroke();drag=null
   $('corners').classList.add('holding')
   holdTimer=setTimeout(openParents,3000)
  }else if(!both&&holdTimer){
@@ -90,7 +92,7 @@ function contact(e){
  const id=e.pointerId,px=e.clientX,py=e.clientY
  if(e.type==='pointerup'||e.type==='pointercancel'){
   contacts.delete(id)
-  if(drag?.id===id)drag=null
+  if(drag?.id===id){drag=null;endStroke()}
   checkCorners()
   return
  }
@@ -103,8 +105,12 @@ function contact(e){
   e.preventDefault()
   canvas.setPointerCapture(id)
   if(mode===0){x=px/w;y=py/h;popAtAim()}
-  else if(!drag)drag={id,px,py}
+  else if(!drag){
+   drag={id,px,py}
+   if(mode===3)startStroke(px,py)
+  }
  }else if(drag?.id===id){
+  if(mode===3){drawTo(px,py);return}
   x=clamp(x+(px-drag.px)/(w*.57))
   y=clamp(y+(py-drag.py)/(h*.68))
   drag.px=px;drag.py=py

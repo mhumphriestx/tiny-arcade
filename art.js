@@ -1,5 +1,5 @@
 ﻿const $=id=>document.getElementById(id), ctx=$('art').getContext('2d')
-const names=['Balloon Pop','Sky Flyer','Turbo Dash'],colors=['#f13370','#0986eb','#8043ea']
+const names=['Balloon Pop','Sky Flyer','Turbo Dash','Rainbow Draw'],colors=['#f13370','#0986eb','#8043ea','#008876']
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
 const grad=(id,a,b)=>`<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
 const cloud=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" fill="white" d="M0 0Q0 -35 33 -34A44 44 0 0 1 117 -48Q159 -55 161 -18Q197 -24 200 0Z"/>`
@@ -53,9 +53,17 @@ ${palm(32,151,1.16)+palm(78,150,.55)+palm(261,151,-0.01).replace('scale(-0.01)',
 <path fill="#261745" d="M57 175H243L239 193H61ZM80 202H220L211 215H89Z"/>
 <path stroke="#ff3855" stroke-width="10" d="M68 184H119M181 184H232"/>
 <path stroke="white" stroke-width="3" d="M69 182H117M183 182H231"/>
-<rect x="133" y="179" width="34" height="16" rx="3" fill="white"/></g>`+spark(86,44,.7)+spark(222,31,1)]
+<rect x="133" y="179" width="34" height="16" rx="3" fill="white"/></g>`+spark(86,44,.7)+spark(222,31,1),
+`<g transform="rotate(-8 150 123)">
+<rect x="38" y="35" width="216" height="182" rx="15" fill="#0d987d"/>
+<rect x="38" y="27" width="216" height="182" rx="15" fill="#fffef5"/>
+${['#ff396d','#ff9625','#ffda16','#58d447','#04bcfa','#9952ff'].map((c,i)=>`<path d="M65 158 A${85-i*11} ${85-i*11} 0 0 1 ${235-i*22} 158" fill="none" stroke="${c}" stroke-width="13" stroke-linecap="round" transform="translate(${i*11} 0)"/>`).join('')}
+<g transform="translate(205 165) rotate(34)">
+<path d="M-19 -119 Q0 -128 19 -119V-19L0 12L-19 -19Z" fill="#34357b"/>
+<rect x="-19" y="-109" width="38" height="85" fill="#ff3270"/><path d="M-10 -107V-27" stroke="#ff97ba" stroke-width="8"/>
+<path d="M-19 -24H19L5 0H-5Z" fill="#ffdd94"/></g></g>`+spark(30,52,1)+spark(261,180,1.2)+spark(89,194,.8)]
 $('games').innerHTML=names.map((n,i)=>`<button class="card" style="--c:${colors[i]}"><svg aria-hidden="true" viewBox="0 0 300 246" xmlns="http://www.w3.org/2000/svg">
-${grad('sky'+i,['#10bdf7','#3389fe','#6432df'][i],['#cbffff','#a9f6ff','#ff8692'][i])}
+${grad('sky'+i,['#10bdf7','#3389fe','#6432df','#17d6ae'][i],['#cbffff','#a9f6ff','#ff8692','#b6ffe8'][i])}
 ${i===1?grad('red','#ff6041','#de001d'):i===2?grad('sun','#fff87e','#ff862a')+grad('gold','#fff243','#ff9900'):''}
 <rect width="300" height="246" fill="url(#sky${i})"/>${illustrations[i]}</svg><div class="label">${n}</div></button>`).join('')
 
@@ -120,6 +128,7 @@ function sunset(c,w,h){
 function background(mode){
  const c=$('bg').getContext('2d'),w=innerWidth,h=innerHeight
  c.setTransform($('bg').width/w,0,0,$('bg').height/h,0,0)
+ if(mode===3)return showPaper(c)
  if(mode===2)return stageSky(c,w,h,race?.stage||0)
  const g=c.createLinearGradient(0,0,0,h*.8)
  g.addColorStop(0,'#209ff9');g.addColorStop(.56,'#6edfff');g.addColorStop(1,'#f1ffff')

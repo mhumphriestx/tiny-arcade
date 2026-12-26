@@ -4,7 +4,7 @@
 
 Open the hosted HTTPS site in Chrome. Tap **Parents** and wait for **Ready for offline play**. Tap **Install Tiny Arcade** if offered, or use Chrome's menu to install the app. Launch it from the home screen, then test by reopening in airplane mode. Clearing site data or Android reclaiming storage can remove offline files. Open the site online again to restore them.
 
-- Tap balloons to pop them. Drag anywhere to steer the plane or car. Lift and reposition your finger without changing course. Sky Flyer fires automatically at approaching biplanes after the power-up.
+- Tap balloons to pop them. In Rainbow Draw, drag a finger to paint and tap Clear to start over. Drag anywhere to steer the plane or car. Lift and reposition your finger without changing course. Sky Flyer fires automatically at approaching biplanes after the power-up.
 - For regular touch play, use the pause button in the upper right. The installed app requests landscape orientation and keeps Android navigation available by default. Fullscreen is optional. On touch devices, opening Parents exits manually enabled fullscreen. The game requests a screen wake lock where supported.
 - Choose **Parents → Start Toddler Mode** before handing over the device. Hold both top corners together for three seconds to pause and open Parents. Choose **Game menu** to switch games, **Done** to stay in Toddler Mode, or **Turn off Toddler Mode** to restore normal controls. Toddler Mode lasts until disabled or the page is reloaded. On desktop, press Escape to pause, then Escape again to open Parents.
 - Toddler Mode hides in-game controls. Android can still exit or switch apps. For additional protection, enable app pinning with a screen lock, launch the installed arcade, then use Recents → app icon → Pin this app. Test unpinning yourself before handing over the phone.
@@ -17,7 +17,8 @@ Open index.html in a desktop browser with WebGL enabled. Keep the files together
 
 Choose fullscreen in the upper right if desired. Click a game and allow mouse capture if prompted. Wait for the game to start before handing over the mouse.
 
-- Balloon Pop — Move to aim and click to pop a balloon.
+- Balloon Pop — Move to aim and click to pop a balloon. After 15 pops a black balloon with a yellow lightning bolt appears. It explodes without changing your score.
+- Rainbow Draw - Hold the left mouse button and move to paint. Click Clear to erase the sheet. The drawing stays in memory until cleared or the arcade reloads.
 - Sky Flyer — Move in any direction to steer through gold rings. The plane flies forward automatically. Flocks grow from one duck at 10 rings to two at 15 and three at 20. Each full heart allows one duck. Bumping a duck costs one heart and scatters the flock. Each ring restores one heart. Missing a ring doesn't undo repairs.
   After 25 collected rings, the rings glow turquoise. Fly through a glowing ring to replace ducks with purple biplanes and unlock the machine gun for the rest of the flight. Left-click for a three-shot burst or hold for continuous fire. Shots automatically aim at the nearest approaching plane. Hits count separately from rings.
 - Turbo Dash — Steer sideways to collect coins. Move up for a little more speed and down for a little less. The car stays on the road. The three bars under the coin counter show how busy the track is. Collect coins to introduce turquoise speed boosts, orange jump ramps, then traffic cones. Steer around cones or jump over them. Missed coins and bumps ease the course without subtracting coins.
