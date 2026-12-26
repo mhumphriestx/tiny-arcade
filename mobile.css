@@ -17,7 +17,16 @@ body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:tr
 #settings button{background:#126dd6;color:white;padding:10px 20px;font-size:19px;border-radius:28px;margin:4px}
 #settings #toddler{background:#ffda39;color:#143779}
 #settings #closeSettings{background:transparent;color:#153a7c}
-#offline{font:600 14px/1.4 system-ui;margin:8px 0}
+#updates{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;padding:12px 14px;background:#e0f1ff;border-radius:16px;text-align:left}
+#updates strong{font-size:19px;font-weight:normal}
+#offline,#updateStatus{font:600 14px/1.35 system-ui}
+#offline{color:#366089}
+#updateStatus{color:#164495}
+#settings #checkUpdate,#settings #applyUpdate{flex:none;font-size:16px;margin:0;padding:12px 15px}
+#settings #applyUpdate{background:#007665}
+#settings button:disabled{opacity:.65;cursor:wait}
+@media(max-width:480px){#updates{flex-direction:column;text-align:center}}
+@media(max-height:520px){#updates{margin:7px auto;padding:8px 14px;max-width:500px}}
 @media(max-height:520px){
  #tools{gap:8px}
  #tools button,#parents{height:36px}

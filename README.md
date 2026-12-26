@@ -9,6 +9,8 @@ Open the hosted HTTPS site in Chrome. Tap **Parents** and wait for **Ready for o
 - Choose **Parents → Start Toddler Mode** before handing over the device. Hold both top corners together for three seconds to pause and open Parents. Choose **Game menu** to switch games, **Done** to stay in Toddler Mode, or **Turn off Toddler Mode** to restore normal controls. Toddler Mode lasts until disabled or the page is reloaded. On desktop, press Escape to pause, then Escape again to open Parents.
 - Toddler Mode hides in-game controls. Android can still exit or switch apps. For additional protection, enable app pinning with a screen lock, launch the installed arcade, then use Recents → app icon → Pin this app. Test unpinning yourself before handing over the phone.
 
+Open **Parents** to see the running arcade version and check for updates. Tap **Check for updates** to check again. When the download is ready, **Update and restart** returns to the menu, ending any paused game. This restart preserves Toddler Mode. You can also close all arcade windows and reopen to apply a downloaded update.
+
 ## Desktop
 
 Open index.html in a desktop browser with WebGL enabled. Keep the files together. No installation or internet connection is needed.
@@ -33,5 +35,5 @@ Collect 50 coins in Turbo Dash to cross the finish line and win a trophy. The ra
 
 Serve the files together from an HTTPS directory. The manifest and service worker use relative URLs so a GitHub Pages project path works. For local development, serve only the distribution files at localhost. Opening index.html directly runs the game without service worker installation.
 
-When updating, include new runtime assets in sw.js and bump its release identifier. An update waits until the app and all open tabs containing it have closed. Reopen online to check for updates.
+When updating, include new runtime assets in sw.js and increment arcadeVersion in version.js. The page and service worker share this release number. Reopen online to check for updates.
 

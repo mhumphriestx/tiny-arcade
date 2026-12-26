@@ -54,6 +54,7 @@ function openParents(){
  // Let parents reach Android navigation even after opting into fullscreen.
  if(navigator.maxTouchPoints&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
  parentPanel.showModal()
+ checkForUpdates(false)
  syncControls()
 }
 $('parents').onclick=openParents
@@ -123,24 +124,112 @@ $('install').onclick=async()=>{
  await prompt.prompt()
 }
 window.addEventListener('appinstalled',()=>{$('install').hidden=true})
-async function offlineStatus(){
- const status=$('offline')
- if(location.protocol==='file:'){status.textContent='Local edition • Install from the HTTPS site';return}
- if(!('serviceWorker' in navigator)){status.textContent='Offline setup unavailable';return}
- status.textContent='Saving games for offline play…'
- try{
-  const reg=await navigator.serviceWorker.register('./sw.js')
-  const monitor=()=>{
-   const worker=reg.installing
-   if(!worker)return
-   worker.addEventListener('statechange',()=>{
-    if(worker.state==='installed'&&navigator.serviceWorker.controller)status.textContent='Update ready • Close and reopen to apply'
-    if(worker.state==='redundant'&&!reg.active)status.textContent='Download failed • Reload while online'
-   })
+
+const offline=$('offline'),updateStatus=$('updateStatus')
+const checkButton=$('checkUpdate'),applyButton=$('applyUpdate')
+$('version').textContent='Tiny Arcade v'+arcadeVersion
+let registration,checking=false,applying=false,latestCheck=0,readyWorker,restartNeeded=false
+const restartKey='tiny-arcade-restart'
+try{
+ const saved=sessionStorage.getItem(restartKey)
+ sessionStorage.removeItem(restartKey)
+ if(saved==='toddler'){toddler=true;syncControls()}
+}catch{} // Storage can be disabled in a browser.
+
+function updateMessage(text,busy=false){
+ updateStatus.textContent=text
+ checkButton.disabled=busy
+}
+function showReady(worker){
+ if(applying)return
+ readyWorker=worker
+ checkButton.hidden=true
+ applyButton.hidden=false
+ const suffix=mode<0?'Restart to apply.':'Restart ends this game.'
+ updateMessage('Update ready. '+suffix)
+ const channel=new MessageChannel()
+ channel.port1.onmessage=e=>{
+  channel.port1.close()
+  if(readyWorker===worker&&!applying)updateMessage('Version '+e.data+' ready. '+suffix)
+ }
+ worker.postMessage('VERSION',[channel.port2])
+}
+function monitorInstall(){
+ const worker=registration.installing
+ if(!worker)return
+ if(registration.active)updateMessage('Downloading update...',true)
+ worker.addEventListener('statechange',()=>{
+  if(worker.state==='installed'&&registration.active)showReady(worker)
+  if(worker.state==='redundant'&&!applying){
+   if(!registration.active)offline.textContent='Download failed. Reopen online.'
+   else if(!registration.waiting)updateMessage('Download failed. Try again online.')
   }
-  reg.addEventListener('updatefound',monitor);monitor()
-  await navigator.serviceWorker.ready
-  status.textContent=reg.waiting?'Update ready • Close and reopen to apply':'✓ Ready for offline play'
- }catch{status.textContent='Offline setup failed • Reload while online'}
+ })
+}
+async function checkForUpdates(manual){
+ if(!registration||applying||restartNeeded)return
+ if(registration.waiting){showReady(registration.waiting);return}
+ if(registration.installing||checking||!registration.active)return
+ if(!navigator.onLine){updateMessage('Offline. Connect to check for updates.');return}
+ if(!manual&&Date.now()-latestCheck<60000)return
+ checking=true
+ updateMessage('Checking for updates...',true)
+ try{
+  await registration.update()
+  if(registration.waiting)showReady(registration.waiting)
+  else if(registration.installing)updateMessage('Downloading update...',true)
+  else{
+   latestCheck=Date.now()
+   const stamp=new Date(latestCheck).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+   updateMessage('Up to date. Checked at '+stamp+'.')
+  }
+ }catch{
+  updateMessage('Could not check. Try again online.')
+ }finally{checking=false}
+}
+checkButton.onclick=()=>checkForUpdates(true)
+applyButton.onclick=()=>{
+ if(applying)return
+ if(!restartNeeded&&!registration.waiting){updateMessage('Close and reopen to finish updating.');return}
+ try{sessionStorage.setItem(restartKey,toddler?'toddler':'menu')}
+ catch{
+  if(toddler){updateMessage('Turn off Toddler Mode before restarting.');return}
+ }
+ if(restartNeeded){location.reload();return}
+ applying=true
+ applyButton.disabled=true
+ updateMessage('Restarting...',true)
+ registration.waiting.postMessage('APPLY_UPDATE')
+ setTimeout(()=>{
+  applying=false
+  applyButton.disabled=false
+  try{sessionStorage.removeItem(restartKey)}catch{}
+  updateMessage('Close and reopen to finish updating.')
+ },10000)
+}
+async function offlineStatus(){
+ if(location.protocol==='file:'){offline.textContent='Local edition. Updates require the hosted app.';return}
+ if(!('serviceWorker' in navigator)){offline.textContent='Offline play and updates unavailable';return}
+ offline.textContent='Saving games for offline play...'
+ try{
+  const sw=navigator.serviceWorker
+  sw.addEventListener('controllerchange',()=>{
+   if(applying){location.reload();return}
+   if(!readyWorker)return
+   restartNeeded=true
+   updateMessage('Updated in another window. Restart to load.')
+   applyButton.textContent='Restart arcade'
+  })
+  registration=await sw.register('./sw.js',{updateViaCache:'none'})
+  registration.addEventListener('updatefound',monitorInstall)
+  monitorInstall()
+  await sw.ready
+  offline.textContent='Ready for offline play'
+  checkButton.hidden=!!readyWorker
+  if(registration.waiting)showReady(registration.waiting)
+  else if(parentPanel.open)checkForUpdates(false)
+  window.addEventListener('online',()=>{if(parentPanel.open)checkForUpdates(true)})
+  window.addEventListener('offline',()=>{latestCheck=0;if(parentPanel.open)checkForUpdates(false)})
+ }catch{offline.textContent='Offline setup failed. Reopen online.'}
 }
 offlineStatus()
