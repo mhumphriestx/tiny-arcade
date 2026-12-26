@@ -1,14 +1,12 @@
 ﻿let touchPlay=false,toddler=false,drag=null,holdTimer=0,wake=null
 const parentPanel=$('settings'),contacts=new Map()
-const installed=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement||navigator.standalone
 const gameHint=()=>touchPlay?['Tap a balloon to pop it!','Drag to fly through the rings!','Drag to steer • Up for speed'][mode]:instructions[mode]
 if(navigator.maxTouchPoints)$('hint').textContent='Tap a game to play!'
 
 async function enterLandscape(){
  try{
-  if(!installed()&&!document.fullscreenElement)await document.documentElement.requestFullscreen()
   await screen.orientation?.lock?.('landscape')
- }catch{} // Orientation and fullscreen requests can be declined independently.
+ }catch{} // Some browsers only allow orientation lock in fullscreen.
 }
 async function updateWake(){
  if(!playing||document.hidden){wake?.release();wake=null;return}
@@ -25,6 +23,8 @@ function syncControls(){
  $('touchPause').hidden=!playing||!touchPlay||toddler
  $('corners').hidden=!toddler||parentPanel.open
  $('tools').hidden=playing||toddler
+ // Pause and fullscreen share a corner. Keep the release tap off fullscreen.
+ $('full').style.visibility=touchPlay&&mode>=0?'hidden':''
  $('back').hidden=toddler
  $('switchGame').hidden=!toddler||mode<0
  $('toddler').textContent=toddler?'Turn off Toddler Mode':'Start Toddler Mode'
@@ -51,6 +51,8 @@ function clearTouch(){
 }
 function openParents(){
  clearTouch();pauseGame()
+ // Let parents reach Android navigation even after opting into fullscreen.
+ if(navigator.maxTouchPoints&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
  parentPanel.showModal()
  syncControls()
 }

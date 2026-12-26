@@ -5,7 +5,7 @@
 Open the hosted HTTPS site in Chrome. Tap **Parents** and wait for **Ready for offline play**. Tap **Install Tiny Arcade** if offered, or use Chrome's menu to install the app. Launch it from the home screen, then test by reopening in airplane mode. Clearing site data or Android reclaiming storage can remove offline files. Open the site online again to restore them.
 
 - Tap balloons to pop them. Drag anywhere to steer the plane or car. Lift and reposition your finger without changing course. Sky Flyer fires automatically at approaching biplanes after the power-up.
-- For regular touch play, use the pause button in the upper right. The game requests landscape fullscreen and a screen wake lock where supported.
+- For regular touch play, use the pause button in the upper right. The installed app requests landscape orientation and keeps Android navigation available by default. Fullscreen is optional. On touch devices, opening Parents exits manually enabled fullscreen. The game requests a screen wake lock where supported.
 - Choose **Parents → Start Toddler Mode** before handing over the device. Hold both top corners together for three seconds to pause and open Parents. Choose **Game menu** to switch games, **Done** to stay in Toddler Mode, or **Turn off Toddler Mode** to restore normal controls. Toddler Mode lasts until disabled or the page is reloaded. On desktop, press Escape to pause, then Escape again to open Parents.
 - Toddler Mode hides in-game controls. Android can still exit or switch apps. For additional protection, enable app pinning with a screen lock, launch the installed arcade, then use Recents → app icon → Pin this app. Test unpinning yourself before handing over the phone.
 
