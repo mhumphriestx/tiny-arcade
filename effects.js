@@ -119,10 +119,11 @@ const roadLength=240,coinSpacing=22,itemLookahead=154
 function trackItem(kind){
  const m=group()
  m.visible=false
- if(kind==='cone'){
-  box(m,navy,0,.11,0,1.8,.2,1.5)
+ if(kind==='obstacle'){
+  const cone=group(m)
+  box(cone,navy,0,.11,0,1.8,.2,1.5)
   for(const [y,r1,r2,height,color] of [[.53,.48,.77,.72,0xff4500],[1.06,.32,.48,.34,white],[1.52,.06,.32,.59,0xff4500]]){
-   shape(m,new T.CylinderGeometry(r1,r2,height,12),color,0,y,0,1)
+   shape(cone,new T.CylinderGeometry(r1,r2,height,12),color,0,y,0,1)
   }
  }else{
   const ramp=kind==='ramp'
@@ -140,7 +141,7 @@ function trackItem(kind){
 }
 const items=[]
 function prepareRace(){
- if(!items.length)for(const kind of ['boost','ramp','cone']){
+ if(!items.length)for(const kind of ['boost','ramp','obstacle']){
   // Enough slots even when a level change schedules consecutive items of one kind.
   for(let i=0;i<5;i++)items.push(trackItem(kind))
  }
@@ -161,12 +162,12 @@ function roadSpeed(){
 function placeItem(level){
  // Use gaps between coin lines. Schedule further apart at lower levels.
  const slot=Math.ceil((distance+itemLookahead)/coinSpacing-.5)
- const kind=level===1?'boost':level===2?['ramp','boost'][race.serial%2]:['cone','boost','ramp'][race.serial%3]
+ const kind=level===1?'boost':level===2?['ramp','boost'][race.serial%2]:['obstacle','boost','ramp'][race.serial%3]
  const item=items.find(o=>o.kind===kind&&!o.m.visible)
  if(item){
   item.at=(slot+.5)*coinSpacing
-  item.lane=kind==='cone'?[-3,0,3][Math.floor(Math.random()*3)]:coinLane(slot)
-  item.m.visible=true;item.used=false
+  item.lane=kind==='obstacle'?[-3,0,3][Math.floor(Math.random()*3)]:coinLane(slot)
+  item.m.scale.setScalar(1);item.m.visible=true;item.used=false
  }
  // Schedule just after the preceding slot, keeping frame rounding from skipping a gap.
  race.next=(slot+.5+3-level)*coinSpacing-itemLookahead+.01
@@ -231,6 +232,12 @@ function drive(dt,speed,road){
   const z=item.at-distance
   if(z< -6){item.m.visible=false;continue}
   item.m.position.set(road(z)+item.lane,0,-z)
+  if(race.finish){
+   const scale=clamp(1-(time-race.finish.start)*1.5)
+   item.m.scale.setScalar(scale)
+   if(!scale)item.m.visible=false
+   continue
+  }
   item.m.rotation.y=-Math.atan((road(z+1)-road(z-1))/2)
   if(item.used||jumping||Math.abs(hero.position.x-item.lane)>1.75)continue
   if(item.kind==='ramp'&&z<=2.35&&z>=-2.35){

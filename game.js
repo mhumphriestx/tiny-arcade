@@ -705,6 +705,14 @@ function travel(dt){
  }
  if(!fly&&race.finish){
   moveFinish(road)
+  for(const o of objects){
+   if(!o.m.visible)continue
+   o.z-=speed*dt
+   const scale=clamp(1-(time-race.finish.start)*1.5)
+   o.m.scale.setScalar(scale)
+   o.m.position.set(road(o.z)+coinLane(o.i),1,-o.z)
+   if(!scale)o.m.visible=false
+  }
   return speed
  }
  for(const o of objects){
@@ -720,6 +728,7 @@ function travel(dt){
   if(!fly&&o.m.visible&&o.z< -1.1){o.m.visible=false;performanceChange(-.45)}
   if(o.m.visible&&Math.abs(o.z)<(fly ? .78 : 1.1)&&(fly?Math.hypot(a-tx,b-ty)<2.52:Math.abs(a-tx)<1.9)){
    o.m.visible=false;celebrate(w*.5,h*.56,o.i)
+   if(!fly&&race.finish)break
   }
  }
  return speed
