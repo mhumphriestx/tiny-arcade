@@ -1,4 +1,5 @@
-﻿html,body{height:100%;overscroll-behavior:none}
+﻿#bg{transform-origin:top center}
+html,body{height:100%;overscroll-behavior:none}
 body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #tools,#parents,#touchPause{top:max(12px,env(safe-area-inset-top),3vh)}
 #tools,#touchPause{right:max(16px,env(safe-area-inset-right),2.2vw)}

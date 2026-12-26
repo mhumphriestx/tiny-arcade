@@ -178,6 +178,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing)pauseGame()
 $('resume').onclick=lock
 $('back').onclick=()=>{
  stopClips()
+ $('bg').style.transform=''
  mode=-1;playing=false;scene.clear();renderer?.clear();ctx.clearRect(0,0,w,h)
  syncMotor();syncMusic()
  $('menu').hidden=false;$('pause').hidden=true;background(mode)
@@ -487,31 +488,93 @@ function exhaust(dt){
  puff.scale.setScalar(.09)
  puff.material.opacity=.7
 }
+// A single faceted shell shared by all races. Each station describes one
+// half of the cross-section from the sill to the center of the roof.
+function coupeShell(){
+ const positions=[],colors=[]
+ function face(paint,...points){
+  const c=new T.Color(paint)
+  for(const i of [0,1,2,0,2,3]){
+   positions.push(...points[i])
+   colors.push(c.r,c.g,c.b)
+  }
+ }
+ const sections=[
+  [-2.26,.98,.42,.8,.50,.72,.51],
+  [-1.38,1.22,.73,.93,.77,.81,.76],
+  [-.43,1.19,.79,1,.85,.78,1.29],
+  [.29,1.24,.83,1,.90,.81,1.30],
+  [1.36,1.32,.91,.95,.99,.79,1.01],
+  [1.95,1.24,.83,.98,.91,.80,.92]
+ ]
+ for(const side of [-1,1]){
+  let previous
+  sections.forEach(([z,width,belt,shoulder,deck,roof,top],i)=>{
+   const row=[[0,.2],[width*.88,.2],[width,.4],[width,belt],
+    [shoulder,deck],[roof,top],[0,top]].map(([x,y])=>[side*x,y,z])
+   if(previous){
+    const paint=[0x181128,0xf36c00,0xffa205,0xffcc12,
+     i===3?0x1b2041:0xffbc03,i===2?0x21315b:i===4?0x16152d:0xffc400]
+    for(let j=0;j<paint.length;j++)face(paint[j],previous[j],previous[j+1],row[j+1],row[j])
+   }
+   if(i===0||i===sections.length-1){
+    for(let j=1;j<row.length-1;j++)face(0xffa400,row[j],row[j+1],[0,row[j+1][1],z],[0,row[j][1],z])
+   }
+   previous=row
+  })
+  // Side intake and rear quarter glass.
+  const flank=(x,y,z)=>[side*x,y,z]
+  face(0x211b36,flank(1.21,.43,-.82),flank(1.29,.74,.86),flank(1.28,.43,.58),flank(1.24,.39,.12))
+  face(0x333058,flank(1.01,.87,-1.08),flank(.8,1.25,-.4),flank(.84,1.25,.26),flank(1.01,.91,.89))
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.computeVertexNormals()
+ return new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true,shininess:48}))
+}
+const coupe=coupeShell(),wheel=new T.CylinderGeometry(1,1,1,24).rotateZ(Math.PI/2)
 function car(){
  hero=group()
  prepareRace()
+ hero.add(coupe)
  addTailpipes()
- box(hero,gold,0,.58,0,2.3,.64,3.68)
- box(hero,0xff7200,0,.34,0,2.31,.18,3.7)
- box(hero,gold,0,1,-.12,1.86,.63,1.99)
- box(hero,navy,0,1.07,.91,1.72,.54,.14).rotation.x=-.48
- box(hero,0x7052bb,-.39,1.1,1.01,.33,.39,.02).rotation.z=-.5
- box(hero,navy,0,.63,1.86,2.2,.36,.09)
- box(hero,white,0,.61,1.94,.48,.19,.04,true)
+ const carbon=0x120f23
  for(const s of [-1,1]){
-  for(const a of [.61,.94])box(hero,0xff1744,s*a,.65,1.93,.26,.18,.05,true)
-  box(hero,navy,s*.84,1,1.54,.1,.32,.12)
-  box(hero,navy,s*.93,.29,0,.45,.58,3.77)
-  box(hero,navy,s*.94,1,-.1,.05,.39,1.65)
+  for(const z of [-1.42,1.38]){
+   shape(hero,wheel,carbon,s*1.1,.395,z,.4,.405,.405)
+   shape(hero,wheel,0x535067,s*1.31,.395,z,.035,.29,.29)
+   shape(hero,wheel,navy,s*1.33,.395,z,.025,.23,.23)
+  }
+  box(hero,carbon,s*1.2,.23,0,.12,.12,2.17)
+  box(hero,carbon,s*1.11,.88,-.72,.36,.06,.09)
+  box(hero,gold,s*1.32,.94,-.71,.26,.13,.22).rotation.y=s*.32
+  box(hero,white,s*.71,.46,-2.268,.45,.07,.04,true)
  }
- box(hero,gold,0,1.16,1.54,2.48,.1,.32)
- box(hero,navy,0,.21,1.8,1.55,.15,.2)
+ // Louvers across the sloped engine cover.
+ for(let j=0;j<5;j++){
+  box(hero,0x373454,0,1.275-j*.054,.47+j*.19,1.48,.05,.104).rotation.x=.2
+ }
+ box(hero,carbon,0,.685,1.962,2.33,.293,.065)
+ box(hero,carbon,0,.305,1.964,2.14,.21,.07)
+ box(hero,gold,0,.935,1.866,2.38,.067,.18)
+ box(hero,0xeaefff,0,.569,2.013,.36,.105,.026,true)
+ for(const s of [-1,1]){
+  box(hero,carbon,s*.88,.49,1.987,.64,.16,.05).rotation.z=s*.23
+  for(const j of [.18,.36,.93])box(hero,carbon,s*j,.234,2.015,.047,.19,.15)
+  // Forked LED signatures with hot cores.
+  for(const [x,y,width,angle] of [[.534,.686,.53,0],[.936,.744,.35,.33],[.936,.628,.35,-.33]]){
+   box(hero,0xff0036,s*x,y,2.014,width,.084,.027,true).rotation.z=angle*s
+   box(hero,0xffb394,s*x,y,2.034,width,.028,.014,true).rotation.z=angle*s
+  }
+ }
 }
 function init(stage=0){
  scene.clear();objects=[];track=[];particles=[];x=y=.5;time=distance=score=kick=0
  scene.add(new T.HemisphereLight(0xffffff,0xd8e2ff,1.85))
  const sun=new T.DirectionalLight(0xfff9df,2.05);sun.position.set(-6,9,5);scene.add(sun)
  camera.position.set(0,0,10);camera.rotation.set(0,0,0)
+ camera.fov=55
  camera.far=mode===2?roadLength+60:220
  camera.updateProjectionMatrix()
  scene.fog=mode===2?new T.Fog(0xff9797,75,roadLength-18):mode===1?new T.Fog(0xbfedff,38,136):null

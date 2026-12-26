@@ -141,12 +141,14 @@ function trackItem(kind){
 }
 const items=[]
 function prepareRace(){
+ scene.add(slipstream.mesh)
+ slipstream.mesh.visible=false
  if(!items.length)for(const kind of ['boost','ramp','obstacle']){
   // Enough slots even when a level change schedules consecutive items of one kind.
   for(let i=0;i<5;i++)items.push(trackItem(kind))
  }
  for(const item of items){item.m.visible=false;scene.add(item.m)}
- race={skill:0,next:0,serial:0,boost:0,pullback:0,slow:0,jump:-10,notice:'',until:0,
+ race={skill:0,next:0,serial:0,boost:0,boostView:0,slow:0,jump:-10,notice:'',until:0,
   shadow:ball(scene,0x170f33,0,.055,0,1.59,.016,2.22,true)}
 }
 function raceLevel(){
@@ -174,11 +176,11 @@ function placeItem(level){
  race.serial++
 }
 // Project the exhaust along the car's local axis, including its pitch on ramps.
-const tailpipe=new THREE.CylinderGeometry(1,1,1,20).rotateX(Math.PI/2)
+const tailpipe=new THREE.CylinderGeometry(1,1,1,6).rotateX(Math.PI/2)
 function addTailpipes(){
  for(const side of [-1,1]){
-  shape(hero,tailpipe,0xc4d4ff,side*.61,.29,1.94,.15,.15,.2)
-  shape(hero,tailpipe,0x191537,side*.61,.29,2.045,.118,.118,.015,true)
+  shape(hero,tailpipe,0xc4d4ff,side*.64,.32,2.015,.18,.16,.18)
+  shape(hero,tailpipe,0x191537,side*.64,.32,2.11,.144,.128,.015,true)
  }
 }
 function boostExhaust(){
@@ -188,12 +190,12 @@ function boostExhaust(){
  const point=new T.Vector3()
  for(const side of [-1,1]){
   const phase=time*36+side*1.8
-  point.set(side*.61,.29,2.06).applyMatrix4(hero.matrixWorld).project(camera)
+  point.set(side*.64,.32,2.12).applyMatrix4(hero.matrixWorld).project(camera)
   const a=(point.x+1)*w/2,b=(1-point.y)*h/2
-  point.set(side*.61,.29,3.32).applyMatrix4(hero.matrixWorld).project(camera)
+  point.set(side*.64,.32,3.82).applyMatrix4(hero.matrixWorld).project(camera)
   const dx=(point.x+1)*w/2-a,dy=(1-point.y)*h/2-b
-  const length=clamp(Math.hypot(dx,dy),h*.075,h*.155)*strength
-  const radius=h*.023
+  const length=clamp(Math.hypot(dx,dy),h*.10,h*.175)*strength
+  const radius=h*.026
   ctx.save()
   ctx.translate(a,b)
   ctx.rotate(Math.atan2(dy,dx))
@@ -218,6 +220,71 @@ function boostExhaust(){
   }
   ctx.restore()
  }
+}
+// One reusable mesh for all the luminous dashes. Bend each ribbon along
+// the road and depth-test it against the car, coins and scenery.
+function makeSlipstream(){
+ const geometry=new THREE.BufferGeometry()
+ const count=40,segments=5
+ const position=new THREE.BufferAttribute(new Float32Array(count*(segments+1)*6),3)
+ position.setUsage(THREE.DynamicDrawUsage)
+ const colors=[],indices=[]
+ for(let i=0;i<count;i++){
+  for(let j=0;j<=segments;j++){
+   const k=(i*(segments+1)+j)*2,fade=(1-j/segments)**1.5
+   for(let edge=0;edge<2;edge++)colors.push(.36*fade,.94*fade,fade)
+   if(j<segments)indices.push(k,k+1,k+2,k+1,k+3,k+2)
+  }
+ }
+ geometry.setAttribute('position',position)
+ geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+ geometry.setIndex(indices)
+ const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})
+ const mesh=new THREE.Mesh(geometry,material)
+ mesh.frustumCulled=false
+ function update(road,strength){
+  mesh.visible=strength>0
+  if(!mesh.visible)return
+  material.opacity=strength*.88
+  let vertex=0
+  for(let i=0;i<count;i++){
+   const side=i%2?1:-1
+   const head=(i*13.717-distance%42+42)%42-7
+   const lane=side*(i%4<2?5.52:1.7+3.42*((i*.618)%1))
+   const length=3.4+3.1*((i*.414)%1)
+   const width=(i%4<2 ? .12:.067)*clamp((31-head)/16)
+   for(let j=0;j<=segments;j++){
+    const z=head+length*j/segments
+    const center=road(z)+lane
+    const r=width*(1-.91*j/segments)
+    position.setXYZ(vertex++,center-r,.082,-z)
+    position.setXYZ(vertex++,center+r,.082,-z)
+   }
+  }
+  position.needsUpdate=true
+ }
+ return {mesh,update}
+}
+const slipstream=makeSlipstream()
+function boostCamera(dt,road){
+ // A fast push into boost and a gentler recovery without camera shake.
+ const target=clamp((race.boost-time)*4)
+ const rate=target>race.boostView?12:6
+ let amount=race.boostView+(target-race.boostView)*(1-Math.exp(-rate*dt))
+ if(!target&&amount<.002)amount=0
+ if(target===1&&amount>.998)amount=1
+ if(amount!==race.boostView){
+  camera.fov=55+amount*10
+  camera.updateProjectionMatrix()
+  // Keep the painted skyline aligned with the road as the view widens.
+  $('bg').style.transform=amount?'scaleY('+(1+amount*.28)+')':''
+  race.boostView=amount
+ }
+ camera.position.y+=hero.position.y*.63-amount*.65
+ camera.position.z-=amount*.38
+ camera.rotation.x+=amount*.074
+ slipstream.update(road,amount)
 }
 function drive(dt,speed,road){
  const level=raceLevel()
@@ -258,10 +325,7 @@ function drive(dt,speed,road){
   }
  }
  race.shadow.position.x=hero.position.x;race.shadow.rotation.y=hero.rotation.y
- // Leave room below the bumper for the jets as the car accelerates.
- race.pullback+=(Number(time<race.boost)-race.pullback)*(1-Math.exp(-10*dt))
- camera.position.z+=race.pullback*.95
- camera.position.y+=hero.position.y*.63
+ boostCamera(dt,road)
  if(motor){
   motor.shaft.frequency.setTargetAtTime(21+speed*1.7+(jumping?12:0)+Math.sin(time*8)*.8,audio.currentTime,.09)
   motor.level.gain.setTargetAtTime(time<race.boost ? .073:.052,audio.currentTime,.08)
@@ -278,11 +342,4 @@ function raceHud(size,speed){
   line([left,44+size,left+size*.78,44+size],raceLevel()>i?'#36ffec':'#9385bf',size*.24)
  }
  if(time<race.until)badge(race.notice,w/2,h*.26,size*1.4,'center')
- if(time<race.boost){
-  for(let i=0;i<18;i++){
-   const k=(time*2+i*.37)%1
-   const side=i%2?1:-1
-   line([w*(.5+side*(.3+k*.19)),h*(.42+k*.56),w*(.5+side*(.32+k*.19)),h*(.46+k*.56)],'#a4ffffaa',3)
-  }
- }
 }

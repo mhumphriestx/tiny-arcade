@@ -1,14 +1,14 @@
 ﻿const stageGoal=50
 const stages=[
- {name:'City',ground:0x7e399e,road:[0x402e70,0x382761],edge:0xff3467,fog:0xff9797,
+ {name:'City',jacket:['#ff2663','#b01153'],ground:0x7e399e,road:[0x402e70,0x382761],edge:0xff3467,fog:0xff9797,
   lanes:[0,-3,0,3,3,0,-3],bends:z=>7*Math.sin(z*.029)+4*Math.sin(z*.046)},
- {name:'Mountain',ground:0x75ce77,road:[0x465579,0x404e70],edge:0x1387fa,fog:0xbef5ff,
+ {name:'Mountain',jacket:['#399aff','#2348ac'],ground:0x75ce77,road:[0x465579,0x404e70],edge:0x1387fa,fog:0xbef5ff,
   lanes:[0,3,0,-3,-3,0,3],bends:z=>6*Math.sin(z*.04)-3*Math.sin(z*.063)},
- {name:'Desert',ground:0xffb54d,road:[0x674055,0x5b394f],edge:0xff4b28,fog:0xffdc95,
+ {name:'Desert',jacket:['#ff841c','#c34017'],ground:0xffb54d,road:[0x674055,0x5b394f],edge:0xff4b28,fog:0xffdc95,
   lanes:[0,0,-3,0,3,3,0,-3],bends:z=>9*Math.sin(z*.021)+3*Math.sin(z*.052)},
- {name:'Coast',ground:0x0bcbd6,road:[0x466793,0x405e88],edge:0xff4d81,fog:0x97f4ff,
+ {name:'Coast',jacket:['#00d6ce','#0074a9'],ground:0x0bcbd6,road:[0x466793,0x405e88],edge:0xff4d81,fog:0x97f4ff,
   lanes:[0,3,3,0,-3,-3,0],bends:z=>-8*Math.sin(z*.032)-2*Math.sin(z*.057)},
- {name:'Forest',ground:0x96d84c,road:[0x664159,0x59374f],edge:0xffba18,fog:0xd8fbb2,
+ {name:'Forest',jacket:['#54c63b','#13744c'],ground:0x96d84c,road:[0x664159,0x59374f],edge:0xffba18,fog:0xd8fbb2,
   lanes:[0,-3,-3,0,3,0,0,3],bends:z=>5*Math.sin(z*.056)+6*Math.sin(z*.024)}
 ]
 function coinLane(index){
@@ -252,7 +252,8 @@ function trophyScene(t){
 }
 // The presenter lifts the cup with one hand and leans into the pose.
 function presenter(t){
- const ink='#271538',skin='#ffbf91',shade='#de7459',pink='#ff2663'
+ const ink='#271538',skin='#ffbf91',shade='#de7459'
+ const [suit,panel]=race.theme.jacket
  const dot=(x,y,r,color,ry=r)=>oval(ctx,x,y,r,ry,color)
  const fill=(d,color)=>{ctx.fillStyle=color;ctx.fill(new Path2D(d))}
  ctx.save();ctx.translate(-51,0)
@@ -263,8 +264,8 @@ function presenter(t){
  fill('M38 -84 Q40 -47 58 -29 Q75 -7 55 13 Q66 -10 45 -21Z','#9f3e49')
  // Fitted team jacket, piping and checker belt.
  fill('M-33 85 L-79 62 L-58 -6 Q-55 -21 -26 -22 L17 -27 Q61 -21 62 1 L33 76 L52 132 L-55 132Z',ink)
- fill('M-39 -16 L-19 -27 L10 -26 L44 -17 Q69 23 34 52 L28 82 L45 132 H-49 L-30 76 L-47 18Z',pink)
- fill('M-35 16 L-24 40 L-12 51 L-12 85 L-30 87Z','#b01153')
+ fill('M-39 -16 L-19 -27 L10 -26 L44 -17 Q69 23 34 52 L28 82 L45 132 H-49 L-30 76 L-47 18Z',suit)
+ fill('M-35 16 L-24 40 L-12 51 L-12 85 L-30 87Z',panel)
  fill('M-24 -24 L-12 -30 L15 -30 L27 -20 L9 24Z',ink)
  fill('M-15 -57 H14 L17 -20 L8 9 L-15 -18Z',skin)
  fill('M-15 -54 L14 -48 L15 -40 L-5 -22 L-15 -30Z',shade)
@@ -274,13 +275,13 @@ function presenter(t){
  line([-33,86,32,86],ink,16)
  ctx.fillStyle='white'
  for(let i=-4;i<=4;i++)ctx.fillRect(i*7-4,79+Math.abs(i%2)*7,7,7)
- fill('M-46 -18 Q-61 -20 -70 0 L-94 52 Q-98 62 -85 73 L-39 101 L-25 76 L-61 51 L-36 15Z','#b21552')
- fill('M-47 -14 Q-61 -11 -63 3 L-88 53 L-70 50 L-41 5Z',pink)
+ fill('M-46 -18 Q-61 -20 -70 0 L-94 52 Q-98 62 -85 73 L-39 101 L-25 76 L-61 51 L-36 15Z',panel)
+ fill('M-47 -14 Q-61 -11 -63 3 L-88 53 L-70 50 L-41 5Z',suit)
  line([-62,5,-48,12],'white',6)
  line([-56,83,-44,68],ink,12)
  fill('M-46 85 L-34 72 Q-22 73 -10 80 Q-6 85 -16 84 L-23 83 L-10 98 Q-10 105 -20 101 L-35 95Z',skin)
  line([47,-3,67,61,112,lift+38],ink,33)
- line([46,-4,68,59,111,lift+37],pink,24)
+ line([46,-4,68,59,111,lift+37],suit,24)
  line([43,16,63,10],'white',6)
  line([91,lift+36,100,lift+55],ink,13)
  // Tilted head with a swept fringe, hoop earrings and a blinking smile.
