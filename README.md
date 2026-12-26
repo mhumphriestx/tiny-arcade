@@ -17,7 +17,7 @@ Open index.html in a desktop browser with WebGL enabled. Keep the files together
 
 Choose fullscreen in the upper right if desired. Click a game and allow mouse capture if prompted. Wait for the game to start before handing over the mouse.
 
-- Balloon Pop — Move to aim and click to pop a balloon. After 15 pops a black balloon with a yellow lightning bolt appears. It explodes without changing your score.
+- Balloon Pop — Aim and click to launch from the center of the platform. Balloons rise at different distances. The slingshot leads moving targets and scores on impact. After 15 pops a black balloon with a yellow lightning bolt appears. It explodes without changing your score.
 - Rainbow Draw - Hold the left mouse button and move to paint. Click Clear to erase the sheet. The drawing stays in memory until cleared or the arcade reloads.
 - Sky Flyer — Move in any direction to steer through gold rings. The plane flies forward automatically. Flocks grow from one duck at 10 rings to two at 15 and three at 20. Each full heart allows one duck. Bumping a duck costs one heart and scatters the flock. Each ring restores one heart. Missing a ring doesn't undo repairs.
   After 25 collected rings, the rings glow turquoise. Fly through a glowing ring to replace ducks with purple biplanes and unlock the machine gun for the rest of the flight. Left-click for a three-shot burst or hold for continuous fire. Shots automatically aim at the nearest approaching plane. Hits count separately from rings.

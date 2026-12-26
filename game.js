@@ -1,5 +1,5 @@
 ﻿const T=THREE, canvas=$('art'),scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,220)
-const instructions=['Aim with the mouse and click to pop!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Hold the left mouse button to draw. Click Clear to start again!']
+const instructions=['Aim and click to launch!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Hold the left mouse button to draw. Click Clear to start again!']
 let renderer,mode=-1,playing=false,muted=false,audio,w,h,x=.5,y=.5,time=0,score=0,particles=[],objects=[],hero,prop,track=[],distance=0,kick=0
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v))
 function resize(){
@@ -9,6 +9,7 @@ function resize(){
  ctx.setTransform(ratio,0,0,ratio,0,0)
  camera.aspect=w/h;camera.updateProjectionMatrix()
  renderer?.setSize(w,h,false);background(mode)
+ if(mode===0&&rangeDeck?.parent)layoutRange()
 }
 window.addEventListener('resize',resize);resize()
 function beep(freq,end,duration=.15){
@@ -583,11 +584,8 @@ function init(stage=0){
  scene.fog=mode===2?new T.Fog(0xff9797,75,roadLength-18):mode===1?new T.Fog(0xbfedff,38,136):null
  if(mode===3)return
  if(mode===0){
-  blast=null
-  for(let i=0;i<11;i++){
-   const m=ball(scene,[0xff1545,0x8031ff,0xffad00,0x00c663,0x1670ff,0xff329a][i%6],0,0,0,1)
-   objects.push({m,x:(i%6+.54+(i>=6?.44:0))/6,y:.14+((i*7)%11)/11,rate:balloonRate(i),phase:i})
-  }
+  prepareRange()
+  for(let i=0;i<11;i++)addBalloon(i)
  }else if(mode===1){
   const player=plane()
   hero=player.body;prop=player.prop;prepareFlight()
@@ -635,10 +633,7 @@ function celebrate(a,b,ringIndex){
  score++
  if(mode===0){
   balloonPop();cheer()
-  if(score===blackThreshold){
-   const m=ball(scene,0x06060c,0,0,0,1)
-   objects.push({m,black:true,x:.15+Math.random()*.7,y:1.1,rate:.095,phase:11})
-  }
+  if(score===blackThreshold)addBalloon(11,true)
  }
  else if(mode===2){performanceChange(1);coinChime();if(score===stageGoal)startFinish()}
  else beep(540,1180,.24)
@@ -681,7 +676,7 @@ canvas.addEventListener('mousedown',e=>{
  if(mode===3&&e.button===0)markerDown()
  if(mode===1&&armed&&e.button===0){firing=true;burst=3}
  if(mode)return
- popAtAim()
+ launchShot()
 })
 const blackThreshold=15
 let blast=null
@@ -690,10 +685,13 @@ function balloonRate(i){
  return [.04,.078,.132,.055,.106][i%5]*(.87+Math.random()*.26)
 }
 function resetBalloon(o){
- o.y=o.black?1.48:1.14
+ o.y=o.black?1.22:1.01
+ setDepth(o,(o.layer+1+Math.floor(Math.random()*2))%3)
  o.rate=o.black ? .095:balloonRate(o.phase)
  if(o.black)o.x=.13+Math.random()*.74
  o.r=0
+ o.reserved=false
+ o.m.visible=false
 }
 function explodeBalloon(o){
  blast={a:o.a,b:o.b,r:o.r,start:time}
@@ -729,50 +727,10 @@ function drawBlast(){
  badge('Ouch!',0,0,r*1.06,'center')
  ctx.restore()
 }
-function popAtAim(){
- kick=.18
- const hit=objects.filter(o=>Math.hypot(o.a-x*w,(o.b-y*h)*.86)<o.r*1.36).sort((p,q)=>Math.hypot(p.a-x*w,p.b-y*h)-Math.hypot(q.a-x*w,q.b-y*h))[0]
- if(hit){
-  if(hit.black)explodeBalloon(hit)
-  else celebrate(hit.a,hit.b)
-  resetBalloon(hit)
- }
- else beep(280,100)
-}
 function line(points,color,width){
  ctx.beginPath();ctx.lineCap='round';ctx.lineJoin='round'
  for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1])
  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
-}
-function balloons(dt){
- const scale=2*Math.tan(55*Math.PI/360)*10/h
- kick=Math.max(0,kick-dt)
- for(const o of objects){
-  o.y-=dt*o.rate;if(o.y<-.16)resetBalloon(o)
-  const r=o.r=Math.min(w*.071,h*.088)*(1-.07*(o.phase%3))
-  const a=o.a=clamp(w*o.x+Math.sin(time+o.phase)*r*.42,r,w-r),b=o.b=o.y*h
-  o.m.position.set((a-w/2)*scale,(h/2-b)*scale,0)
-  o.m.scale.set(r*scale,r*scale*1.18,r*scale*.32)
-  if(o.black){
-   ctx.save();ctx.translate(a,b);ctx.scale(r,r)
-   ctx.fillStyle='#ffdb2e'
-   ctx.beginPath()
-   for(const [u,v] of [[.06,-.63],[-.38,.09],[-.05,.09],[-.13,.64],[.38,-.13],[.07,-.13]])ctx.lineTo(u,v)
-   ctx.fill();ctx.restore()
-  }
-  const base=b+r*1.17
-  ctx.beginPath();ctx.moveTo(a,base);ctx.bezierCurveTo(a-32,base+r*.5,a+32,base+r,a,base+r*1.6)
-  ctx.strokeStyle='#465080aa';ctx.lineWidth=2;ctx.stroke()
-  line([a-4,base+4,a,base,a+4,base+4],'#'+o.m.material.color.getHexString(),6)
-  oval(ctx,a-r*.42,b-r*.64,r*.12,r*.23,'#fff',.6)
- }
- const a=x*w,s=Math.min(h,w)*.11,p=clamp(a,s,w-s),q=h-s*1.28
- for(const side of [-1,1]){
-  const fork=[p,h+8,p,h-s*.54,p+s*.54*side,q]
-  line(fork,'#72361c',s*.26);line(fork,'#e98b32',s*.16)
-  line([p+s*.54*side,q,p,q+s*(.42-kick*3)],'#49223f',s*.09)
- }
- oval(ctx,p,q+s*(.42-kick*3),s*.17,s*.17,'#354478')
 }
 function reticle(){
  const scale=clamp(Math.min(w,h)/770,.83,1.35)*(1+kick*.58)

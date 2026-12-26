@@ -141,6 +141,25 @@ function background(mode){
   puff(x*w,y*h,s*w/1250)
  for(let i=0;i<19;i++)puff(w*i/17,h*(.76+.04*Math.sin(i)),w/1000)
  if(mode===1)return
+ if(mode===0){
+  // A distant valley beyond the lip of the launch platform.
+  for(let i=0;i<6;i++){
+   oval(c,i*w*.21,h*.885,w*.19,h*(.17+.055*Math.cos(i*2)),'#83dac1')
+  }
+  for(let i=0;i<3;i++){
+   const cx=w*(i*.49+.015),cy=h*(i===1?.99:.93)
+   oval(c,cx,cy,w*.32,h*.204,'#75d365')
+   for(let j=-6;j<=6;j++){
+    const f=j*.135,tx=cx+f*w*.32
+    const ty=cy-h*.204*Math.sqrt(1-f*f)
+    const size=Math.min(w,h)*(.023+.025*Math.sin(i+j*18)**2)
+    if(ty>h*.839||j%4===0)continue
+    c.fillStyle='#379d79';c.fillRect(tx-size*.055,ty-size*.54,size*.11,size*.58)
+    oval(c,tx,ty-size*.68,size*.33,size*.58,j%2?'#36b879':'#279d75')
+   }
+  }
+  return
+ }
  for(let i=0;i<3;i++)oval(c,w*(.08+.45*i),h*1.04,w*.42,h*(i===1?.27:.35),'#8ae64a')
  oval(c,w*.76,h*1.32,w*.9,h*.52,'#52d54b')
  oval(c,w*.08,h*1.29,w*.87,h*.46,'#36bf53')

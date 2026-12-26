@@ -1,6 +1,6 @@
 ﻿let touchPlay=false,toddler=false,drag=null,holdTimer=0,wake=null
 const parentPanel=$('settings'),contacts=new Map()
-const gameHint=()=>touchPlay?['Tap a balloon to pop it!','Drag to fly through the rings!','Drag to steer • Up for speed','Drag to draw. Tap Clear to start again!'][mode]:instructions[mode]
+const gameHint=()=>touchPlay?['Tap a balloon to launch!','Drag to fly through the rings!','Drag to steer • Up for speed','Drag to draw. Tap Clear to start again!'][mode]:instructions[mode]
 if(navigator.maxTouchPoints)$('hint').textContent='Tap a game to play!'
 
 async function enterLandscape(){
@@ -104,7 +104,7 @@ function contact(e){
  if(e.type==='pointerdown'){
   e.preventDefault()
   canvas.setPointerCapture(id)
-  if(mode===0){x=px/w;y=py/h;popAtAim()}
+  if(mode===0){x=px/w;y=py/h;launchShot()}
   else if(!drag){
    drag={id,px,py}
    if(mode===3)startStroke(px,py)
