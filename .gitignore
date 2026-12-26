@@ -1,0 +1,6 @@
+.tiny-tools/
+*.zip
+*.dat
+music-*.wav
+lofi.wav
+publish-private.ps1

@@ -1,0 +1,279 @@
+﻿// Short, locally generated arcade effects.
+function impactSound(explosion){
+ if(!audio||muted)return
+ const rate=audio.sampleRate
+ const buffer=audio.createBuffer(1,Math.ceil(rate*(explosion ? .8:.27)),rate)
+ const samples=buffer.getChannelData(0)
+ let rumble=0
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate,noise=Math.random()*2-1
+  rumble+=(noise-rumble)*(1-Math.exp(-(explosion?2200:5000)/rate))
+  const low=Math.sin(2*Math.PI*(50*t+3*(1-Math.exp(-27*t))))
+  samples[i]=Math.min(1,t*230)*(explosion
+   ? Math.exp(-t*5)*(.56*rumble+.16*low+.065*noise*Math.exp(-t*22))
+   : Math.exp(-t*18)*(.2*rumble+.13*low))
+ }
+ const source=audio.createBufferSource()
+ source.buffer=buffer;source.connect(audio.destination);source.start()
+}
+let boostBuffer,boostSource
+function stopBoostSound(){
+ if(!boostSource)return
+ boostSource.stop()
+ boostSource=null
+}
+function boostSound(){
+ if(!audio||muted)return
+ stopBoostSound()
+ if(!boostBuffer){
+  const rate=audio.sampleRate
+  boostBuffer=audio.createBuffer(1,Math.ceil(rate*1.25),rate)
+  const data=boostBuffer.getChannelData(0)
+  let phase=0,air=0,low=0
+  for(let i=0;i<data.length;i++){
+   const t=i/rate,rise=1-Math.exp(-5*t)
+   const noise=Math.random()*2-1
+   air+=(noise-air)*(1-Math.exp(-(3500+14000*rise)/rate))
+   low+=(air-low)*(1-Math.exp(-950/rate))
+   phase+=Math.PI*2*(74+242*rise)/rate
+   const rev=Math.sin(phase)+.52*Math.sin(phase*2)+.26*Math.sin(phase*3.01)
+   const rush=(air-low)*.31*Math.exp(-2.9*t)
+   const envelope=Math.min(1,t*35)*Math.max(0,1-t/1.25)
+   data[i]=envelope*(rush+.104*rev*Math.exp(-1.9*t)+.045*Math.sin(phase*3.97)*rise)
+  }
+ }
+ const source=audio.createBufferSource()
+ source.buffer=boostBuffer
+ source.connect(audio.destination)
+ source.onended=()=>{if(boostSource===source)boostSource=null}
+ boostSource=source
+ source.start()
+}
+function coinChime(){
+ if(!audio||muted)return
+ for(const [index,hz] of [880,1320,1760].entries()){
+  const start=audio.currentTime+index*.062
+  const bell=audio.createOscillator(),amp=audio.createGain()
+  bell.type='triangle';bell.frequency.value=hz
+  amp.gain.setValueAtTime(.001,start)
+  amp.gain.linearRampToValueAtTime(.09,start+.006)
+  amp.gain.exponentialRampToValueAtTime(.0001,start+.32)
+  bell.connect(amp).connect(audio.destination)
+  bell.start(start);bell.stop(start+.33)
+ }
+}
+
+// Falling copies keep their own smoke trails when a new wave arrives.
+const falling=[],cloudlets=[]
+function prepareFalls(){
+ for(const fall of falling)fall.body.visible=false
+ for(const puff of cloudlets)puff.visible=false
+}
+function spiralDown(enemy){
+ impactSound(true)
+ let fall=falling.find(f=>!f.body.visible)
+ if(!fall){
+  fall=plane(true)
+  ball(fall.body,0xff8022,0,.2,-1.14,.62,.58,.74,true)
+  falling.push(fall)
+ }
+ scene.add(fall.body)
+ fall.body.visible=true
+ fall.start=enemy.body.position.clone()
+ fall.body.position.copy(fall.start)
+ fall.turn=fall.start.x>0?1:-1
+ fall.age=fall.lastPuff=0
+}
+function updateFalls(dt){
+ for(const f of falling){
+  if(!f.body.visible)continue
+  const t=f.age+=dt,angle=t*6.4
+  if(t>2.25){f.body.visible=false;continue}
+  const radius=1.55*(1-Math.exp(-5*t))
+  f.body.position.set(f.start.x+f.turn*radius*Math.sin(angle),
+   f.start.y-1.2*t-4.6*t*t,f.start.z+Math.min(5,-f.start.z*.4)*t+radius*(Math.cos(angle)-1))
+  f.body.rotation.set(-Math.atan(.6+1.9*t),Math.PI-f.turn*angle,f.turn*t*8,'YXZ')
+  f.prop.rotation.z+=dt*11
+  if(t-f.lastPuff<.045)continue
+  f.lastPuff=t
+  let puff=cloudlets.find(p=>!p.visible)
+  if(!puff){
+   puff=new T.Mesh(sphere,new T.MeshBasicMaterial({transparent:true,depthWrite:false}))
+   cloudlets.push(puff)
+  }
+  scene.add(puff);puff.visible=true;puff.position.copy(f.body.position)
+  puff.age=0;puff.material.color.setHex(Math.random()<.5?0x374159:0x636579)
+ }
+ for(const p of cloudlets){
+  if(!p.visible)continue
+  p.age+=dt
+  p.position.y+=dt*.6
+  p.scale.setScalar(.17+.52*p.age)
+  p.material.opacity=.85*clamp(1-p.age/.87)
+  if(p.age>.87)p.visible=false
+ }
+}
+
+let race
+const lanes=[0,-3,0,3,3,0,-3]
+const roadLength=240,coinSpacing=22,itemLookahead=154
+function trackItem(kind){
+ const m=group()
+ m.visible=false
+ if(kind==='cone'){
+  box(m,navy,0,.11,0,1.8,.2,1.5)
+  for(const [y,r1,r2,height,color] of [[.53,.48,.77,.72,0xff4500],[1.06,.32,.48,.34,white],[1.52,.06,.32,.59,0xff4500]]){
+   shape(m,new T.CylinderGeometry(r1,r2,height,12),color,0,y,0,1)
+  }
+ }else{
+  const ramp=kind==='ramp'
+  const top=group(m)
+  top.rotation.x=ramp ? .21:0;top.position.y=ramp ? .55:.07
+  const edge=ramp?0xffda30:0x28fff4
+  box(top,edge,0,0,0,3.55,.12,4.6,true)
+  box(top,ramp?0xee4c18:0x075ac9,0,.08,0,3.25,.08,4.38,true)
+  for(let i=-1;i<=1;i++)for(const s of [-1,1]){
+   box(top,i===0?white:edge,s*.64,.15,i*1.27,1.6,.06,.36,true).rotation.y=-s*.52
+  }
+  if(ramp)for(let i=0;i<9;i++)box(m,0xbd311c,0,.05+i*.05,2-i*.5,3.4,.1+i*.1,.51)
+ }
+ return {m,kind}
+}
+const items=[]
+function prepareRace(){
+ if(!items.length)for(const kind of ['boost','ramp','cone']){
+  // Enough slots even when a level change schedules consecutive items of one kind.
+  for(let i=0;i<5;i++)items.push(trackItem(kind))
+ }
+ for(const item of items){item.m.visible=false;scene.add(item.m)}
+ race={skill:0,next:0,serial:0,boost:0,pullback:0,slow:0,jump:-10,notice:'',until:0,
+  shadow:ball(scene,0x170f33,0,.055,0,1.59,.016,2.22,true)}
+}
+function raceLevel(){
+ return Math.min(3,Math.floor(race.skill/2))
+}
+function performanceChange(delta){
+ race.skill=clamp(race.skill+delta,0,7)
+}
+function roadSpeed(){
+ return (18+(1-2*y)*4)*(time<race.slow ? .63:time<race.boost?1.52:1)
+}
+function placeItem(level){
+ // Use gaps between coin lines. Schedule further apart at lower levels.
+ const slot=Math.ceil((distance+itemLookahead)/coinSpacing-.5)
+ const kind=level===1?'boost':level===2?['ramp','boost'][race.serial%2]:['cone','boost','ramp'][race.serial%3]
+ const item=items.find(o=>o.kind===kind&&!o.m.visible)
+ if(item){
+  item.at=(slot+.5)*coinSpacing
+  item.lane=kind==='cone'?[-3,0,3][Math.floor(Math.random()*3)]:lanes[slot%lanes.length]
+  item.m.visible=true;item.used=false
+ }
+ // Schedule just after the preceding slot, keeping frame rounding from skipping a gap.
+ race.next=(slot+.5+3-level)*coinSpacing-itemLookahead+.01
+ race.serial++
+}
+// Project the exhaust along the car's local axis, including its pitch on ramps.
+const tailpipe=new THREE.CylinderGeometry(1,1,1,20).rotateX(Math.PI/2)
+function addTailpipes(){
+ for(const side of [-1,1]){
+  shape(hero,tailpipe,0xc4d4ff,side*.61,.29,1.94,.15,.15,.2)
+  shape(hero,tailpipe,0x191537,side*.61,.29,2.045,.118,.118,.015,true)
+ }
+}
+function boostExhaust(){
+ const remaining=race.boost-time
+ if(remaining<=0)return
+ const strength=clamp(remaining*6)
+ const point=new T.Vector3()
+ for(const side of [-1,1]){
+  const phase=time*36+side*1.8
+  point.set(side*.61,.29,2.06).applyMatrix4(hero.matrixWorld).project(camera)
+  const a=(point.x+1)*w/2,b=(1-point.y)*h/2
+  point.set(side*.61,.29,3.32).applyMatrix4(hero.matrixWorld).project(camera)
+  const dx=(point.x+1)*w/2-a,dy=(1-point.y)*h/2-b
+  const length=clamp(Math.hypot(dx,dy),h*.075,h*.155)*strength
+  const radius=h*.023
+  ctx.save()
+  ctx.translate(a,b)
+  ctx.rotate(Math.atan2(dy,dx))
+  ctx.globalAlpha=strength
+  ctx.shadowColor='#12ecff';ctx.shadowBlur=radius*1.6
+  for(const [scale,color] of [[1,'#285aff'],[.79,'#00eeff'],[.53,'#ffffdf']]){
+   const r=radius*scale,l=length*scale*(1+.1*Math.sin(phase+scale*4))
+   ctx.fillStyle=color
+   ctx.beginPath()
+   ctx.moveTo(0,-r)
+   ctx.quadraticCurveTo(l*.38,-r*1.48,l,.22*r*Math.sin(phase))
+   ctx.quadraticCurveTo(l*.38,r*1.5,0,r)
+   ctx.quadraticCurveTo(-r,0,0,-r)
+   ctx.fill()
+  }
+  ctx.shadowBlur=radius*.45
+  for(let i=0;i<12;i++){
+   const t=(time*3.4+i*.618)%1
+   const offset=Math.sin(i*37+side)*radius*(.7+2*t)
+   ctx.globalAlpha=(1-t)*strength
+   line([t*length*1.5,offset,t*length*1.5+radius*.55,offset*1.16],i%3?'#82ffff':'#ffef9b',radius*.18)
+  }
+  ctx.restore()
+ }
+}
+function drive(dt,speed,road){
+ const level=raceLevel()
+ if(level&&distance>=race.next)placeItem(level)
+ const air=time-race.jump
+ const jumping=air<1.05
+ hero.position.y=jumping?Math.max(0,.96+8*air-8.5*air*air):0
+ hero.rotation.x=jumping ? .22-.45*air:0
+ hero.rotation.z=time<race.slow ? .06*Math.sin(time*33):0
+ for(const item of items){
+  if(!item.m.visible)continue
+  const z=item.at-distance
+  if(z< -6){item.m.visible=false;continue}
+  item.m.position.set(road(z)+item.lane,0,-z)
+  item.m.rotation.y=-Math.atan((road(z+1)-road(z-1))/2)
+  if(item.used||jumping||Math.abs(hero.position.x-item.lane)>1.75)continue
+  if(item.kind==='ramp'&&z<=2.35&&z>=-2.35){
+   hero.position.y=(2.35-z)*.21;hero.rotation.x=.2
+  }
+  if(z>(item.kind==='ramp'?-2:1.6)||z< -3.5)continue
+  item.used=true
+  race.until=time+1.05
+  if(item.kind==='boost'){
+   race.slow=0;race.boost=time+2;race.notice='Boost!'
+   boostSound()
+  }else if(item.kind==='ramp'){
+   race.jump=time;race.notice='Wheee!'
+   beep(450,1480,.46)
+  }else{
+   item.m.visible=false;race.boost=0;race.slow=time+1.15;race.notice='Bump!'
+   stopBoostSound();performanceChange(-2.5);impactSound(false)
+  }
+ }
+ race.shadow.position.x=hero.position.x;race.shadow.rotation.y=hero.rotation.y
+ // Leave room below the bumper for the jets as the car accelerates.
+ race.pullback+=(Number(time<race.boost)-race.pullback)*(1-Math.exp(-10*dt))
+ camera.position.z+=race.pullback*.95
+ camera.position.y+=hero.position.y*.63
+ if(motor){
+  motor.shaft.frequency.setTargetAtTime(21+speed*1.7+(jumping?12:0)+Math.sin(time*8)*.8,audio.currentTime,.09)
+  motor.level.gain.setTargetAtTime(time<race.boost ? .073:.052,audio.currentTime,.08)
+ }
+}
+function raceHud(size,speed){
+ boostExhaust()
+ badge(Math.round(speed*3.6)+' km/h',w-24,h-36,size,'right')
+ for(let i=0;i<3;i++){
+  const left=24+i*size*1.2
+  line([left,44+size,left+size*.78,44+size],'#183678',size*.43)
+  line([left,44+size,left+size*.78,44+size],raceLevel()>i?'#36ffec':'#9385bf',size*.24)
+ }
+ if(time<race.until)badge(race.notice,w/2,h*.26,size*1.4,'center')
+ if(time<race.boost){
+  for(let i=0;i<18;i++){
+   const k=(time*2+i*.37)%1
+   const side=i%2?1:-1
+   line([w*(.5+side*(.3+k*.19)),h*(.42+k*.56),w*(.5+side*(.32+k*.19)),h*(.46+k*.56)],'#a4ffffaa',3)
+  }
+ }
+}
