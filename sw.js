@@ -1,9 +1,9 @@
 ﻿// Bump the release when any shipped file changes. An existing game keeps
 // its current worker until all tabs using that version are closed.
 const prefix='tiny-arcade-'+self.registration.scope+'-'
-const release=prefix+'1'
+const release=prefix+'2'
 const assets=['index.html','mobile.css','manifest.webmanifest','icon-192.png','icon-512.png',
- 'icon-maskable.png','three.min.js','fredoka.woff2','art.js','game.js','effects.js','mobile.js',
+ 'icon-maskable.png','three.min.js','fredoka.woff2','art.js','game.js','effects.js','stages.js','mobile.js',
  'whoa.wav','boom.wav','amazing.wav','quack.wav','retro.wav','soaring.wav']
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>{

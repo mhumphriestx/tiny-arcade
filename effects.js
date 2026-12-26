@@ -115,7 +115,6 @@ function updateFalls(dt){
 }
 
 let race
-const lanes=[0,-3,0,3,3,0,-3]
 const roadLength=240,coinSpacing=22,itemLookahead=154
 function trackItem(kind){
  const m=group()
@@ -156,6 +155,7 @@ function performanceChange(delta){
  race.skill=clamp(race.skill+delta,0,7)
 }
 function roadSpeed(){
+ if(race.finish)return race.finish.speed
  return (18+(1-2*y)*4)*(time<race.slow ? .63:time<race.boost?1.52:1)
 }
 function placeItem(level){
@@ -165,7 +165,7 @@ function placeItem(level){
  const item=items.find(o=>o.kind===kind&&!o.m.visible)
  if(item){
   item.at=(slot+.5)*coinSpacing
-  item.lane=kind==='cone'?[-3,0,3][Math.floor(Math.random()*3)]:lanes[slot%lanes.length]
+  item.lane=kind==='cone'?[-3,0,3][Math.floor(Math.random()*3)]:coinLane(slot)
   item.m.visible=true;item.used=false
  }
  // Schedule just after the preceding slot, keeping frame rounding from skipping a gap.
@@ -220,7 +220,7 @@ function boostExhaust(){
 }
 function drive(dt,speed,road){
  const level=raceLevel()
- if(level&&distance>=race.next)placeItem(level)
+ if(!race.finish&&level&&distance>=race.next)placeItem(level)
  const air=time-race.jump
  const jumping=air<1.05
  hero.position.y=jumping?Math.max(0,.96+8*air-8.5*air*air):0
@@ -261,6 +261,8 @@ function drive(dt,speed,road){
  }
 }
 function raceHud(size,speed){
+ drawStageHud(size)
+ if(race.finish)return
  boostExhaust()
  badge(Math.round(speed*3.6)+' km/h',w-24,h-36,size,'right')
  for(let i=0;i<3;i++){

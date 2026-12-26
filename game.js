@@ -507,7 +507,7 @@ function car(){
  box(hero,gold,0,1.16,1.54,2.48,.1,.32)
  box(hero,navy,0,.21,1.8,1.55,.15,.2)
 }
-function init(){
+function init(stage=0){
  scene.clear();objects=[];track=[];particles=[];x=y=.5;time=distance=score=kick=0
  scene.add(new T.HemisphereLight(0xffffff,0xd8e2ff,1.85))
  const sun=new T.DirectionalLight(0xfff9df,2.05);sun.position.set(-6,9,5);scene.add(sun)
@@ -542,22 +542,16 @@ function init(){
   }
  }else{
   car()
+  setupStage(stage)
   for(let i=0;i<roadLength;i++){
    const m=group()
-   box(m,0x7e399e,0,-.21,0,200,.2,1.1,true)
-   box(m,i%4<2?0x382761:0x402e70,0,-.06,0,12,.1,1.08,true)
+   box(m,race.theme.ground,0,-.21,0,200,.2,1.1,true)
+   if(stage===3)box(m,0xffda87,-53,-.17,0,100,.2,1.1,true)
+   box(m,race.theme.road[Number(i%4<2)],0,-.06,0,12,.1,1.08,true)
    for(const s of [-1,1]){
-    box(m,i%4<2?0xff3467:white,s*5.8,0,0,.45,.05,1.08,true)
+    box(m,i%4<2?race.theme.edge:white,s*5.8,0,0,.45,.05,1.08,true)
     if(i%6<3)box(m,white,s*1.92,0,0,.105,.025,1.06,true)
-    if(i%12===0){
-     const palm=group(m)
-     palm.position.x=8*s
-     box(palm,0x371855,0,3.25,0,.39,6.5,.45)
-     for(let j=0;j<7;j++){
-      const leaf=group(palm);leaf.rotation.y=j*6.28/7
-      ball(leaf,j%2?0x19dcb5:0x048797,1.4,6,0,2,.24,.57).rotation.z=-.26
-     }
-    }
+    if(i%12===0)roadside(m,s,i/12)
    }
    track.push(m)
   }
@@ -572,7 +566,7 @@ function init(){
 function celebrate(a,b,ringIndex){
  score++
  if(mode===0){balloonPop();cheer()}
- else if(mode===2){performanceChange(1);coinChime()}
+ else if(mode===2){performanceChange(1);coinChime();if(score===stageGoal)startFinish()}
  else beep(540,1180,.24)
  if(mode===1){
   if(score===powerThreshold)setGlow(true)
@@ -671,9 +665,11 @@ function reticle(){
  oval(ctx,0,0,5,5,'#ff2367')
  ctx.restore()
 }
-const curve=z=>7*Math.sin(z*.029)+4*Math.sin(z*.046)
+const curve=z=>race.theme.bends(z)
 function travel(dt){
- const fly=mode===1,speed=fly?9:roadSpeed()
+ const fly=mode===1
+ if(!fly&&race.finish)updateFinish()
+ const speed=fly?9:roadSpeed()
  distance+=dt*speed
  const px=(x-.5)*(fly?12:8.8),py=fly?(.5-y)*7:0
  const dx=px-hero.position.x,dy=py-hero.position.y
@@ -707,13 +703,17 @@ function travel(dt){
    m.matrixAutoUpdate=false;m.matrixWorldNeedsUpdate=true
   }
  }
+ if(!fly&&race.finish){
+  moveFinish(road)
+  return speed
+ }
  for(const o of objects){
   o.z-=speed*dt
   if(o.z< (fly?-2:-6)){
    o.z+=objects.length*(fly?21:coinSpacing);o.i+=objects.length;o.m.visible=true
    if(fly)placeRing(o)
   }
-  const tx=fly?o.tx:road(o.z)+lanes[o.i%lanes.length]
+  const tx=fly?o.tx:road(o.z)+coinLane(o.i)
   const ty=fly?o.ty:1
   o.m.position.set(tx,ty,-o.z)
   if(!fly)o.m.rotation.y=time*3
@@ -780,6 +780,10 @@ function frame(now){
  time+=dt;ctx.clearRect(0,0,w,h)
  const speed=mode?travel(dt):balloons(dt)
  renderer.render(scene,camera)
+ if(mode===2&&race.finish?.crossed){
+  ctx.fillStyle='rgba(27,12,78,'+(.64*clamp((time-race.finish.crossed)*3))+')'
+  ctx.fillRect(0,0,w,h)
+ }
  for(const p of particles){
   p.life-=dt;p.a+=dt*p.vx;p.b+=dt*p.vy
   if(mode!==2){flutter(p,dt);continue}
@@ -788,11 +792,11 @@ function frame(now){
  }
  particles=particles.filter(p=>p.life>0)
  const size=clamp(w/36,19,42)
- badge(['Pops','Rings','Coins'][mode]+'  '+score,24,40,size)
+ if(mode!==2)badge(['Pops','Rings'][mode]+'  '+score,24,40,size)
  if(!touchPlay)badge('Esc  •  Pause',w-24,38,size*.65,'right')
  if(mode===1&&score>=duckThreshold)flightHud(size)
  if(mode===2)raceHud(size,speed)
- if(time<4){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
+ if(time<4&&(mode!==2||!race.stage)){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
  if(mode===0)reticle()
 }
 requestAnimationFrame(frame)

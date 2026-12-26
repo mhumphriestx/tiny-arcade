@@ -94,13 +94,14 @@ function sunset(c,w,h){
  polygon('#552986',[[0,.22],[.043,.175],[.13,.27],[.18,.214],[.275,.306],[.32,.264],[.43,.338],[.56,.36],[.6,.312],[.67,.266],[.74,.29],[.79,.185],[.87,.28],[.95,.202],[1,.25],[1,.4],[0,.4]])
  c.restore()
  // A fixed pattern keeps the skyline and window lights stable on resize.
- const unit=Math.min(h/600,w/800)
+ const unit=Math.min(h/730,w/1050)
  for(let layer=0;layer<2;layer++){
-  for(let i=0,x=-10;i<300&&x<w;i++){
+  const span=Math.min(w*.19,h*.33)
+  for(let i=0,x=w/2-span;x<w/2+span;i++){
    const n=(i+layer*17)*73.31
    const width=unit*(10+11*Math.abs(Math.sin(n)))
-   const valley=Math.min(1,Math.abs(x/w-.5)*7)
-   const y=h*(.326-valley*(.024+.058*Math.sin(n*3)**4)-.014*Math.cos(n)**2+layer*.027)
+   const valley=1-Math.abs(x-w/2)/span
+   const y=h*(.321-valley*(.041+.057*Math.sin(n*3)**4)-.014*Math.cos(n)**2+layer*.027)
    c.fillStyle=layer?'#32205f':'#61338e'
    c.fillRect(x,y,width,h*.42-y)
    if(i%5===0){
@@ -119,7 +120,7 @@ function sunset(c,w,h){
 function background(mode){
  const c=$('bg').getContext('2d'),w=innerWidth,h=innerHeight
  c.setTransform($('bg').width/w,0,0,$('bg').height/h,0,0)
- if(mode===2)return sunset(c,w,h)
+ if(mode===2)return stageSky(c,w,h,race?.stage||0)
  const g=c.createLinearGradient(0,0,0,h*.8)
  g.addColorStop(0,'#209ff9');g.addColorStop(.56,'#6edfff');g.addColorStop(1,'#f1ffff')
  c.fillStyle=g;c.fillRect(0,0,w,h)
