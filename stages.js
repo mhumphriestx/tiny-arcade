@@ -26,9 +26,11 @@ function setupStage(stage){
   const [cone,old]=item.m.children
   cone.visible=stage===0
   if(old)item.m.remove(old)
+  item.model=cone
   item.crab=null
   if(stage){
    const model=group(item.m)
+   item.model=model
    stageObstacle(model,stage)
    if(stage===3)item.crab=model
   }
@@ -374,6 +376,37 @@ function presenter(t){
 const stone=new THREE.DodecahedronGeometry(1)
 const ice=new THREE.OctahedronGeometry(1)
 const timber=new THREE.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2)
+// Return the actual distance to the moving obstacle, used by both rendering
+// and collision checks. Its scheduled slot stays fixed on the track.
+function moveObstacle(item,z){
+ const m=item.model
+ const phase=item.at*.071
+ switch(race.stage){
+  case 0:
+   m.rotation.z=.11*Math.sin(time*4+phase)
+   m.position.y=.85*Math.abs(m.rotation.z)
+   break
+  case 1:
+   m.shards.forEach((shard,i)=>{shard.position.y=.77+.22*Math.sin(time*3+phase+i*2)})
+   break
+  case 2:
+   item.lane=4.25*Math.sin(time*1.15+phase)
+   m.rock.rotation.z=-item.lane/1.02
+   m.rock.position.y=1+.055*Math.sin(m.rock.rotation.z*5)
+   break
+  case 3:
+   scuttle(item)
+   break
+  case 4:{
+   // Advance through the last part of the approach without reaching the
+   // preceding coin line. Match the spin to the distance rolled.
+   const rolled=7*clamp((48-z)/48)
+   m.log.rotation.x=rolled/.61
+   return z-rolled
+  }
+ }
+ return z
+}
 function scuttle(item){
  // The same lateral position drives the crab model and the collision check.
  const phase=time*1.35+item.at*.071
@@ -387,16 +420,19 @@ function scuttle(item){
 function stageObstacle(m,stage){
  ball(m,0x251c43,0,.06,0,1.16,.026,.69,true)
  if(stage===1){
+  m.shards=[]
   for(const s of [-1,1,0]){
    const shard=shape(m,ice,s?0x24ccff:0x8ffaff,s*.53,.77,0,.53,s?1.1:1.61,.57)
    shard.rotation.z=-s*.34
    shard.rotation.y=.48
+   m.shards.push(shard)
   }
   ball(m,white,0,.15,.18,1.08,.25,.55)
  }else if(stage===2){
-  shape(m,stone,0xc65128,-.17,.72,0,.99,1.02,.94).rotation.z=.39
-  shape(m,stone,0xff9e4a,.56,.4,.38,.64,.55,.61)
-  shape(m,stone,0xffba58,-.74,.26,.49,.51,.35,.43)
+  const rock=m.rock=group(m)
+  shape(rock,stone,0xc65128,0,0,0,1.07,1.09,1.02).rotation.z=.39
+  shape(rock,stone,0xff9e4a,.56,-.26,.39,.55,.52,.57)
+  shape(rock,stone,0xffba58,-.64,.26,.49,.42,.32,.41)
  }else if(stage===3){
   m.legs=[]
   ball(m,0xff3417,0,.64,0,.81,.57,.59)
@@ -411,15 +447,18 @@ function stageObstacle(m,stage){
    ball(m,white,s*.31-.04,1.22,.53,.042)
   }
  }else if(stage===4){
-  m.rotation.y=.46
-  shape(m,timber,0x8c4228,0,.59,0,2.48,.61,.61)
+  const log=m.log=group(m)
+  log.position.y=.62
+  shape(log,timber,0x8c4228,0,0,0,2.48,.61,.61)
   for(const s of [-1,1]){
-   shape(m,timber,0xffbd5a,s*1.25,.59,0,.04,.51,.51)
-   shape(m,timber,0xc06930,s*1.28,.59,0,.03,.31,.31)
-   shape(m,timber,0xffcf70,s*1.3,.59,0,.02,.22,.22)
+   shape(log,timber,0xffbd5a,s*1.25,0,0,.04,.51,.51)
+   shape(log,timber,0xc06930,s*1.28,0,0,.03,.31,.31)
+   shape(log,timber,0xffcf70,s*1.3,0,0,.02,.22,.22)
   }
-  for(let i=0;i<8;i++)box(m,0x642e22,0,.59+.59*Math.sin(i*.785),.59*Math.cos(i*.785),2.41,.08,.08)
-  box(m,0x874026,.26,1.19,0,.25,.84,.25).rotation.z=-.61
-  ball(m,0x80dd27,.68,1.53,0,.41,.16,.23).rotation.z=.32
+  for(let i=0;i<8;i++)box(log,0x642e22,0,.59*Math.sin(i*.785),.59*Math.cos(i*.785),2.41,.08,.08)
+  for(const s of [-1,1]){
+   ball(log,0x4c231c,s*.47,s*.37,.49,.29,.15,.15)
+   ball(log,0xffaf52,s*.47,s*.39,.56,.17,.09,.11)
+  }
  }
 }

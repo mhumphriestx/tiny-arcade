@@ -32,7 +32,7 @@ Mouse capture only applies during active play. The menu and pause screen use the
 Three.js r160 and Fredoka are bundled locally. See THREE-LICENSE.txt and FONT-LICENSE.txt.
 The music note toggles the soundtrack independently. Turbo Dash has its own retro synth track. The other two games use the orchestral theme. The speaker mutes all audio. Music plays during gameplay and pauses with the game.
 
-Collect 50 coins in Turbo Dash to trigger an automatic final boost with fireworks and win a trophy to the cheers of the crowd. The race automatically cycles through City, Mountain, Desert, Coast and Forest. Dodge traffic cones, ice crystals, rocks, crabs that scuttle across the road and fallen logs respectively. Each stage starts with a fresh coin counter and adjusts difficulty as you drive.
+Collect 50 coins in Turbo Dash to trigger an automatic final boost with fireworks and win a trophy to the cheers of the crowd. The race automatically cycles through City, Mountain, Desert, Coast and Forest. Dodge wobbling cones in City, rising ice crystals in Mountain and rolling boulders in Desert. Crabs scuttle across the Coast road and logs roll toward you in Forest. A collision throws up a burst of sparks and debris. Each stage starts with a fresh coin counter and adjusts difficulty as you drive.
 
 ## Web deployment
 

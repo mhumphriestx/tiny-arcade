@@ -11,7 +11,7 @@ function impactSound(explosion){
   const low=Math.sin(2*Math.PI*(50*t+3*(1-Math.exp(-27*t))))
   samples[i]=Math.min(1,t*230)*(explosion
    ? Math.exp(-t*5)*(.56*rumble+.16*low+.065*noise*Math.exp(-t*22))
-   : Math.exp(-t*18)*(.2*rumble+.13*low))
+   : Math.exp(-t*15)*(.26*rumble+.18*low)+.26*noise*Math.exp(-t*84))
  }
  const source=audio.createBufferSource()
  source.buffer=buffer;source.connect(audio.destination);source.start()
@@ -409,9 +409,9 @@ function drive(dt,speed,road){
  hero.rotation.z=time<race.slow ? .06*Math.sin(time*33):0
  for(const item of items){
   if(!item.m.visible)continue
-  const z=item.at-distance
+  let z=item.at-distance
+  if(item.kind==='obstacle')z=moveObstacle(item,z)
   if(z< -6){item.m.visible=false;continue}
-  if(item.crab)scuttle(item)
   item.m.position.set(road(z)+item.lane,0,-z)
   if(race.finish){
    const scale=clamp(1-(time-race.finish.start)*1.5)
@@ -435,6 +435,7 @@ function drive(dt,speed,road){
    race.notice=race.jumpRoll?'Barrel roll!':'Wheee!'
    beep(450,1480,.46)
   }else{
+   burstObstacle(item)
    item.m.visible=false;race.boost=race.boostLevel=0;race.slow=time+1.15;race.notice='Bump!'
    stopBoostSound();performanceChange(-2.5);impactSound(false);vibrateHit([50,30,40])
   }
@@ -445,6 +446,81 @@ function drive(dt,speed,road){
   motor.shaft.frequency.setTargetAtTime(21+speed*1.7+(jumping?12:0)+Math.sin(time*8)*.8,audio.currentTime,.09)
   motor.level.gain.setTargetAtTime(time<race.boost ? .073:.052,audio.currentTime,.08)
  }
+}
+const debrisColors=[
+ ['#ff491a','#ffffff','#292650'], ['#69faff','#ffffff','#398aff'],
+ ['#ffb552','#a03c21','#e8712d'], ['#ff4c23','#6dfaff','#ffffff'],
+ ['#f5aa57','#7e3e23','#ffdf89']
+]
+function burstObstacle(item){
+ const {x,z}=item.m.position
+ const pieces=[]
+ const colors=debrisColors[race.stage]
+ for(let i=0;i<24;i++){
+  const angle=i*2.4,speed=4+Math.random()*6
+  pieces.push({vx:Math.cos(angle)*speed,vy:2+Math.random()*7,vz:Math.sin(angle)*3-2,
+   spin:(Math.random()-.5)*23,size:.065+Math.random()*.105,color:colors[i%3]})
+ }
+ race.burst={start:time,at:distance-z,lateral:curve(distance)+x,pieces}
+}
+function drawImpact(){
+ const hit=race.burst
+ if(!hit)return
+ const t=time-hit.start
+ if(t>.72){race.burst=null;return}
+ const x=hit.lateral-curve(distance),z=distance-hit.at
+ const point=new THREE.Vector3()
+ ctx.save()
+ // A small comic burst at the point of contact, behind the HUD.
+ if(t<.28){
+  point.set(x,1.28,z).project(camera)
+  ctx.save()
+  ctx.translate((1+point.x)*w/2,(1-point.y)*h/2)
+  const r=Math.min(w,h)*(.09+.105*(1-Math.exp(-14*t)))
+  ctx.globalAlpha=clamp((.28-t)/.17)
+  for(const [scale,color] of [[1,'#ff6614'],[.81,'#ffe422'],[.54,'#fffde4']]){
+   ctx.beginPath()
+   for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,d=r*scale*(i%2 ? .41:.88+.12*Math.cos(i*3.7))
+    ctx.lineTo(d*Math.cos(a),d*Math.sin(a))
+   }
+   ctx.closePath();ctx.fillStyle=color;ctx.fill()
+  }
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6,d=r*(.9+2*t)
+   const dx=Math.cos(a),dy=Math.sin(a)
+   line([dx*d,dy*d,dx*(d+r*.25),dy*(d+r*.25)],i%2?'#ffb528':'#fff7ab',r*.045)
+  }
+  ctx.restore()
+ }
+ // Project each chip from its position in the road's moving coordinate system.
+ for(const p of hit.pieces){
+  const depth=z+p.vz*t
+  if(depth>camera.position.z-1.5)continue
+  const height=1.05+p.vy*t-16*t*t
+  if(height<0)continue
+  point.set(x+p.vx*t,height,depth).project(camera)
+  const r=p.size*h*camera.projectionMatrix.elements[5]/(2*(camera.position.z-depth))
+  ctx.save()
+  ctx.translate((1+point.x)*w/2,(1-point.y)*h/2)
+  ctx.globalAlpha=clamp((.72-t)*3)*clamp((camera.position.z-depth-1.5)/1.5)
+  ctx.rotate(p.spin*t)
+  const sliver=race.stage===4||race.stage===1
+  ctx.scale(sliver?r*1.55:r,sliver?r*.58:r)
+  if(race.stage===3){
+   oval(ctx,0,0,1,.9,p.color)
+   oval(ctx,-.28,-.35,.28,.21,'white')
+   ctx.restore()
+   continue
+  }
+  ctx.beginPath();ctx.moveTo(-1,0);ctx.lineTo(.4,-.8);ctx.lineTo(1,.55);ctx.lineTo(-.3,.8);ctx.closePath()
+  ctx.lineWidth=.18;ctx.strokeStyle='#512843';ctx.stroke()
+  ctx.fillStyle=p.color;ctx.fill()
+  ctx.fillStyle='#ffffff88'
+  ctx.beginPath();ctx.moveTo(-1,0);ctx.lineTo(.4,-.8);ctx.lineTo(.15,0);ctx.fill()
+  ctx.restore()
+ }
+ ctx.restore()
 }
 // Short ember trails sweep out from the vanishing point, leaving the lane clear.
 function superRush(remaining){
@@ -463,6 +539,7 @@ function superRush(remaining){
  ctx.restore()
 }
 function raceHud(size,speed){
+ drawImpact()
  drawStageHud(size)
  if(race.finish)return
  tireSmoke()
