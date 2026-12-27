@@ -50,12 +50,12 @@ function boostSound(){
  boostSource=source
  source.start()
 }
-function coinChime(){
+function coinChime(pitch=1){
  if(!audio||muted)return
  for(const [index,hz] of [880,1320,1760].entries()){
   const start=audio.currentTime+index*.062
   const bell=audio.createOscillator(),amp=audio.createGain()
-  bell.type='triangle';bell.frequency.value=hz
+  bell.type='triangle';bell.frequency.value=hz*pitch
   amp.gain.setValueAtTime(.001,start)
   amp.gain.linearRampToValueAtTime(.09,start+.006)
   amp.gain.exponentialRampToValueAtTime(.0001,start+.32)
@@ -230,7 +230,7 @@ function prepareRace(){
   for(let i=0;i<5;i++)items.push(trackItem(kind))
  }
  for(const item of items){item.m.visible=false;scene.add(item.m)}
- race={skid:{active:false,ready:0,nextPuff:0,cursor:0,puffs:[],last:null},
+ race={coinStreak:0,skid:{active:false,ready:0,nextPuff:0,cursor:0,puffs:[],last:null},
   skill:0,next:0,serial:0,boost:0,boostLevel:0,boostView:0,slow:0,jump:-10,notice:'',until:0,
   shadow:ball(scene,0x170f33,0,.055,0,1.59,.016,2.22,true)}
 }
@@ -239,6 +239,24 @@ function raceLevel(){
 }
 function performanceChange(delta){
  race.skill=clamp(race.skill+delta,0,7)
+}
+function collectCoin(){
+ performanceChange(1)
+ const count=++race.coinStreak
+ coinChime(1+clamp(count-2,0,6)*.06)
+ if(score===stageGoal){startFinish();return}
+ if(count>=3){
+  if(!combo)combo={start:time,glow:0}
+  combo.count=count
+  if(count%5===0)triggerBoost()
+ }
+}
+function triggerBoost(){
+ race.boostLevel=Math.min(2,race.boostLevel+1)
+ race.slow=0;race.boost=time+2.6
+ race.notice=race.boostLevel===2?'Super boost!':'Boost!'
+ race.until=time+1.05
+ boostSound()
 }
 function roadSpeed(){
  if(race.finish)return race.finish.speed
@@ -404,10 +422,7 @@ function drive(dt,speed,road){
   item.used=true
   race.until=time+1.05
   if(item.kind==='boost'){
-   race.boostLevel=Math.min(2,race.boostLevel+1)
-   race.slow=0;race.boost=time+2.6
-   race.notice=race.boostLevel===2?'Super boost!':'Boost!'
-   boostSound()
+   triggerBoost()
   }else if(item.kind==='ramp'){
    race.jump=time;race.notice='Wheee!'
    beep(450,1480,.46)
@@ -451,5 +466,5 @@ function raceHud(size,speed){
   line([left,44+size,left+size*.78,44+size],'#183678',size*.43)
   line([left,44+size,left+size*.78,44+size],raceLevel()>i?'#36ffec':'#9385bf',size*.24)
  }
- if(time<race.until)badge(race.notice,w/2,h*.26,size*1.4,'center')
+ if(time<race.until)badge(race.notice,w/2,combo?Math.max(h*.26,w<540?115:76):h*.26,size*1.4,'center')
 }

@@ -163,6 +163,7 @@ function buildGate(){
  return gate
 }
 function startFinish(){
+ combo=null
  stopBoostSound()
  screech.pause()
  race.slow=race.until=0

@@ -397,7 +397,8 @@ function makeDuck(){
  }
  return {body,wings}
 }
-let ringStreak=0
+const rollDuration=1.05
+let ringStreak=0,rollStart=-2,rollDirection=1
 // Sample both upper wingtips in world space. Older sections drift back toward
 // the camera as the plane advances, following the bank and pitch of each turn.
 function makeRainbowTrails(){
@@ -427,7 +428,11 @@ function makeRainbowTrails(){
   if(ringStreak<5){reset();return}
   hero.updateMatrixWorld()
   const tips=[-1,1].map(side=>new T.Vector3(side*2.8,.88,-.36).applyMatrix4(hero.matrixWorld))
-  history.unshift({tips,at:time})
+  // Tilt the stripe cross-section toward the radius of the loop while
+  // rolling, then ease it back to vertical for straight flight.
+  const phase=clamp((time-rollStart)/rollDuration)
+  const twist=rollDirection*Math.PI*(1-Math.cos(Math.PI*phase)-.5*Math.sin(Math.PI*phase))
+  history.unshift({tips,at:time,nx:-Math.sin(twist),ny:Math.cos(twist)})
   while(history.length>capacity||time-history[history.length-1].at>.54)history.pop()
   let k=0
   for(const sample of history){
@@ -440,8 +445,8 @@ function makeRainbowTrails(){
     for(let band=0;band<colors.length;band++){
      const c=colors[band]
      for(let edge=0;edge<2;edge++){
-      const offset=.5-(band+edge)/colors.length
-      positions.setXYZ(k,x,y+offset*(.15+.46*t),z)
+      const offset=(.5-(band+edge)/colors.length)*(.15+.46*t)
+      positions.setXYZ(k,x+offset*sample.nx,y+offset*sample.ny,z)
       shades.setXYZW(k++,c.r,c.g,c.b,.95*(1-t**3))
      }
     }
@@ -455,7 +460,7 @@ function makeRainbowTrails(){
 }
 const rainbowTrails=makeRainbowTrails()
 function prepareFlight(){
- ringStreak=0;combo=null
+ ringStreak=0;rollStart=-2
  rainbowTrails.reset()
  scene.add(rainbowTrails.mesh)
  prepareFalls()
@@ -650,6 +655,7 @@ function car(){
  }
 }
 function init(stage=0){
+ combo=null
  scene.clear();objects=[];track=[];particles=[];x=y=.5;time=distance=score=kick=0
  scene.add(new T.HemisphereLight(0xffffff,0xd8e2ff,1.85))
  const sun=new T.DirectionalLight(0xfff9df,2.05);sun.position.set(-6,9,5);scene.add(sun)
@@ -713,12 +719,14 @@ function celebrate(a,b,ringIndex,points=1){
   balloonPop(points);cheer();recordPop()
   if(previousScore<blackThreshold&&score>=blackThreshold)addBalloon(11,true)
  }
- else if(mode===2){performanceChange(1);coinChime();if(score===stageGoal)startFinish()}
+ else if(mode===2)collectCoin()
  else if(mode===1){
   ringStreak++
   if(ringStreak>=3){
    if(!combo)combo={start:time,glow:0}
    combo.count=ringStreak
+   rollStart=time
+   rollDirection=ringStreak%2 ? -1:1
    const pitch=650+Math.min(ringStreak-3,6)*85
    beep(pitch,pitch*2.25,.34)
   }else beep(540,1180,.24)
@@ -863,6 +871,10 @@ function travel(dt){
   hero.rotation.z+=.22*Math.sin((time-impact)*33)*clamp(1-(time-impact)*2)
   const sputter=damage/repairs*(.5+.5*Math.sin(time*32+1.8*Math.sin(time*9)))
   const shaftHz=26+Math.sin(time*4)*.32+clamp(dy*1.8,-3,4)+Math.abs(hero.rotation.z)*2-10*sputter
+  // Layer a full eased roll over the steering bank, leaving the camera,
+  // engine pitch and collision center independent of the flourish.
+  const roll=(time-rollStart)/rollDuration
+  if(roll<1)hero.rotation.z+=rollDirection*Math.PI*(1-Math.cos(Math.PI*roll))
   if(motor){
    motor.shaft.frequency.setTargetAtTime(shaftHz,audio.currentTime,.03)
    motor.level.gain.setTargetAtTime(.065*(1-.91*sputter),audio.currentTime,.02)
@@ -907,7 +919,10 @@ function travel(dt){
   const ty=fly?o.ty:1
   o.m.position.set(tx,ty,-o.z)
   if(!fly)o.m.rotation.y=time*3
-  if(!fly&&o.m.visible&&o.z< -1.1){o.m.visible=false;performanceChange(-.45)}
+  if(!fly&&o.m.visible&&o.z<=-1.1){
+   o.m.visible=false;performanceChange(-.45)
+   race.coinStreak=0;combo=null
+  }
   if(o.m.visible&&Math.abs(o.z)<(fly ? .78 : 1.1)&&(fly?Math.hypot(a-tx,b-ty)<2.52:Math.abs(a-tx)<1.9)){
    o.m.visible=false;celebrate(w*.5,h*.56,o.i)
    if(!fly&&race.finish)break
@@ -973,7 +988,7 @@ function frame(now){
  const speed=mode?travel(dt):balloons(dt)
  if(mode===1)rainbowTrails.update()
  renderer.render(scene,camera)
- if(mode===0||mode===1)drawCombo(dt)
+ drawCombo(dt)
  if(mode===1)flightStick(2*x-1,1-2*y)
  if(mode===2&&race.finish?.crossed){
   ctx.fillStyle='rgba(27,12,78,'+(.64*clamp((time-race.finish.crossed)*3))+')'
@@ -1002,7 +1017,7 @@ function frame(now){
   raceHud(size,speed)
   if(!race.finish?.crossed)steeringWheel(2*x-1)
  }
- if(time<4&&(mode!==0||!combo)&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
+ if(time<4&&!combo&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
  if(mode===0){reticle();if(blast)drawBlast();if(bonusBurst)drawBonusBurst()}
 }
 requestAnimationFrame(frame)

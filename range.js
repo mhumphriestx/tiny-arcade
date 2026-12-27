@@ -197,7 +197,7 @@ function recordPop(){
 
 function drawCombo(dt){
  if(!combo)return
- const age=time-combo.start,since=mode===1?0:popClock()-combo.last
+ const age=time-combo.start,since=mode===0?popClock()-combo.last:0
  if(since>=1.8){combo=null;return}
  const opacity=clamp(age/.18)*clamp((1.8-since)/.85)
  // Ease between levels and cap the glow so the targets stay clear.
@@ -234,7 +234,7 @@ function drawCombo(dt){
  }
  ctx.globalAlpha=opacity
  const size=Math.min(w*.062,h*.072,46)
- const label=mode===1?' ring combo!':' pop combo!'
+ const label=[' pop combo!',' ring combo!',' coin combo!'][mode]
  const top=w<540?(mode===1&&score>=duckThreshold?135:76):Math.max(36,size*1.5)
  badge(combo.count+label,w/2,top,size,'center')
  ctx.restore()
