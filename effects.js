@@ -141,6 +141,11 @@ function trackItem(kind){
  }
  return {m,kind}
 }
+const obstacleSounds=['cone','ice','rock','crab','wood'].map(name=>{
+ const clip=new Audio('hit-'+name+'.wav')
+ clip.volume=.62
+ return clip
+})
 const crowd=new Audio('crowd.wav'),screech=new Audio('skid.wav')
 crowd.volume=.86
 screech.volume=.44
@@ -437,7 +442,7 @@ function drive(dt,speed,road){
   }else{
    burstObstacle(item)
    item.m.visible=false;race.boost=race.boostLevel=0;race.slow=time+1.15;race.notice='Bump!'
-   stopBoostSound();performanceChange(-2.5);impactSound(false);vibrateHit([50,30,40])
+   stopBoostSound();performanceChange(-2.5);playRaceClip(obstacleSounds[race.stage]);vibrateHit([50,30,40])
   }
  }
  race.shadow.position.x=hero.position.x;race.shadow.rotation.y=hero.rotation.y

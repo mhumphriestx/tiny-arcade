@@ -131,8 +131,12 @@ function background(mode){
  if(mode===3)return showPaper(c)
  if(mode===2)return stageSky(c,w,h,race?.stage||0)
  const g=c.createLinearGradient(0,0,0,h*.8)
- g.addColorStop(0,'#209ff9');g.addColorStop(.56,'#6edfff');g.addColorStop(1,'#f1ffff')
+ const ridge=mode===1&&sky?.stage
+ g.addColorStop(0,ridge?'#534dc9':'#209ff9')
+ g.addColorStop(.56,ridge?'#f9a3ac':'#6edfff')
+ g.addColorStop(1,ridge?'#ffe0a8':'#f1ffff')
  c.fillStyle=g;c.fillRect(0,0,w,h)
+ if(ridge)drawRidge(c,w,h)
  const puff=(x,y,s)=>{
   for(let k=1;k>=0;k--)for(const [a,b,r] of [[-90,0,36],[-48,-12,48],[12,-28,66],[68,-6,44],[103,6,30],[0,5,44]])
    oval(c,x+a*s,y+(b+k*10)*s,r*s,r*s,k?'#d8f5ff':'white')

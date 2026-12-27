@@ -59,7 +59,7 @@ quack.volume=.65
 function crash(){
  vibrateHit([45,35,55])
  if(muted)return
- if(!armed){
+ if(!armed&&!sky.stage){
   quack.currentTime=0
   quack.play().catch(()=>{})
  }
@@ -107,6 +107,7 @@ function stopClips(){
  stopColors()
  stopBoostSound()
  crowd.pause();screech.pause()
+ for(const clip of obstacleSounds)clip.pause()
  quack.pause();ouch.pause()
  lastCheer?.pause()
  nextCheer=0
@@ -267,7 +268,8 @@ function plane(enemy=false){
  }
  return {body:hero,prop}
 }
-const duckThreshold=10,repairs=3,powerThreshold=25
+const repairs=3
+let duckThreshold=10,powerThreshold=25
 let armed=false,firing=false,burst=0,nextShot=0,armedAt=0,hits=0,shotSound
 let barrel=1
 const rounds=[]
@@ -285,7 +287,7 @@ function powerUp(index){
  armed=true;armedAt=time
  setGlow(false)
  for(const member of flock.members)scene.remove(member.body)
- flock.members=Array.from({length:repairs},()=>plane(true))
+ flock.members=Array.from({length:repairs},()=>sky.stage?makeEagle(true):plane(true))
  sendFlock(index+1)
  flyFlock()
  beep(410,1650,.55)
@@ -313,6 +315,7 @@ function updateGun(dt){
  let target=null
  for(const enemy of flock.members){
   if(!enemy.body.visible||enemy.body.position.z>-.4||flock.hit)continue
+  if(sky.stage&&enemy.body.position.z< -16)continue
   if(!target||enemy.body.position.z>target.body.position.z)target=enemy
  }
  if((firing||burst>0||(touchPlay&&target))&&time>=nextShot){
@@ -339,7 +342,9 @@ function updateGun(dt){
    const gap=shot.position.distanceTo(end)
    if(gap<dt*70+.55){
     shot.visible=false;enemy.down=true;enemy.body.visible=false;hits++
-    spiralDown(enemy)
+    if(sky.stage){vibrateHit(25);beep(1300,310,.26)}
+    else spiralDown(enemy)
+    checkWave()
     camera.updateMatrixWorld()
     const pos=end.clone().project(camera)
     for(let i=0;i<26;i++)particles.push({
@@ -365,8 +370,8 @@ function placeRing(ring){
  if(!ring.i){ring.tx=ring.ty=0;return}
  const prev=objects.find(o=>o.i===ring.i-1)
  for(let attempt=0;attempt<30;attempt++){
-  ring.tx=spread(5.8)
-  ring.ty=spread(3.35)
+  ring.tx=spread(sky.stage?4.75:5.8)
+  ring.ty=spread(sky.stage?2.25:3.35)
   const gap=Math.hypot(ring.tx-prev.tx,ring.ty-prev.ty)
   if(gap>3&&gap<11.3)break
  }
@@ -459,7 +464,8 @@ function makeRainbowTrails(){
  return {mesh,update,reset}
 }
 const rainbowTrails=makeRainbowTrails()
-function prepareFlight(){
+function prepareFlight(stage){
+ setupSky(stage)
  ringStreak=0;rollStart=-2
  rainbowTrails.reset()
  scene.add(rainbowTrails.mesh)
@@ -474,7 +480,7 @@ function prepareFlight(){
  }
  for(const shot of rounds){shot.visible=false;shot.target=null;scene.add(shot)}
  damage=0;impact=repaired=-10
- flock={members:Array.from({length:repairs},makeDuck),nextPuff:0}
+ flock={members:Array.from({length:repairs},()=>stage?makeEagle(false):makeDuck()),nextPuff:0}
  // Reuse the same translucent puffs across flights.
  if(!smoke.length)for(let i=0;i<20;i++){
   const material=new T.MeshBasicMaterial({color:i%2?0x46516a:0x788196,transparent:true,depthWrite:false})
@@ -486,7 +492,7 @@ function sendFlock(i){
  // Stagger crossings in the open space between two rings.
  flock.index=i
  flock.crossing=17+21*i+10.5
- flock.hit=false
+ flock.hit=false;flock.cleared=false;flock.fired=false
  flock.count=0
  const first=objects.find(o=>o.i===i),second=objects.find(o=>o.i===i+1)
  const [lead,other]=flock.members
@@ -516,9 +522,9 @@ function flyFlock(){
  if(score<duckThreshold)return
  if(distance>flock.crossing+6)sendFlock(flock.index+2)
  const {members}=flock
- const ahead=flock.crossing-distance
+ const ahead=(flock.crossing-distance)*(sky.stage?1.5:1)
  // Only add ducks while the formation is still at least two seconds away.
- if(ahead>=21){
+ if(ahead>=21&&!flock.cleared){
   const unlocked=1+Math.floor((score-duckThreshold)/5)
   flock.count=Math.min(unlocked,repairs-damage)
  }
@@ -534,7 +540,7 @@ function flyFlock(){
   body.position.set(bx+escape*turn,by+escape,-z)
   body.rotation.y=-turn*.42+turn*escape*.4
   body.rotation.z=turn*.12
-  if(armed){
+  if(armed&&!sky.stage){
    body.rotation.y=Math.PI-drift+turn*escape*.4
    body.rotation.z=.23*Math.sin(time*2+phase)
    members[i].prop.rotation.z=time*35
@@ -542,6 +548,7 @@ function flyFlock(){
    wings[0].rotation.z=-.22-.65*Math.sin(time*flap+phase)
    wings[1].rotation.z=-wings[0].rotation.z
   }
+  if(sky.stage&&armed&&!flock.hit&&!flock.fired&&z<=32&&z>3)fireLaser(body)
   const dx=hero.position.x-bx,dy=hero.position.y-by
   if(!flock.hit&&Math.abs(z)<.62&&Math.hypot(dx/1.82,dy/.91)<1){
    // Scatter the entire flock so one encounter only counts as one hit.
@@ -675,7 +682,7 @@ function init(stage=0){
   for(let i=0;i<11;i++)addBalloon(i)
  }else if(mode===1){
   const player=plane()
-  hero=player.body;prop=player.prop;prepareFlight()
+  hero=player.body;prop=player.prop;prepareFlight(stage)
   for(let i=0;i<6;i++){
    const m=group();shape(m,hoop,0xffac00,0,0,0,2.55)
    const face=shape(m,hoop,0xffed56,0,0,.11,2.54,2.54,.7,true)
@@ -857,6 +864,10 @@ const curve=z=>race.theme.bends(z)
 function travel(dt){
  const fly=mode===1
  steerByTilt(dt)
+ if(fly&&sky.victory){
+  updateVictory(dt)
+  return 9
+ }
  if(!fly&&race.finish)updateFinish()
  const speed=fly?9:roadSpeed()
  distance+=dt*speed
@@ -870,7 +881,7 @@ function travel(dt){
  hero.rotation.y=-clamp(dx*.18,-.35,.35)
  if(fly){
   flyFlock();exhaust(dt)
-  if(armed){updateGun(dt);updateFalls(dt)}
+  if(armed){updateGun(dt);updateFalls(dt);if(sky.stage)updateLaser(dt)}
   else if(score===powerThreshold)halos.forEach(({material},i)=>material.opacity=(.2+.11*Math.sin(time*6))*(i+1))
   hero.rotation.z=-clamp(dx*.44,-.7,.7);hero.rotation.x=clamp(dy*.2,-.34,.34)
   hero.rotation.z+=.22*Math.sin((time-impact)*33)*clamp(1-(time-impact)*2)
@@ -897,6 +908,7 @@ function travel(dt){
    m.matrixAutoUpdate=false;m.matrixWorldNeedsUpdate=true
   }
  }
+ if(fly&&sky.victory)return speed
  if(!fly&&race.finish){
   moveFinish(road)
   for(const o of objects){
@@ -920,8 +932,9 @@ function travel(dt){
    o.z+=objects.length*(fly?21:coinSpacing);o.i+=objects.length;o.m.visible=true
    if(fly)placeRing(o)
   }
-  const tx=fly?o.tx:road(o.z)+coinLane(o.i)
-  const ty=fly?o.ty:1
+  const orbit=time*1.18+o.i*2.4
+  const tx=fly?o.tx+(sky.stage?1.15*Math.cos(orbit):0):road(o.z)+coinLane(o.i)
+  const ty=fly?o.ty+(sky.stage?1.15*Math.sin(orbit):0):1
   o.m.position.set(tx,ty,-o.z)
   if(!fly)o.m.rotation.y=time*3
   if(!fly&&o.m.visible&&o.z<=-1.1){
@@ -956,7 +969,7 @@ function flightHud(size){
   badge(armed?(touchPlay?'Power up! Auto-fire!':'Power up! Click or hold to fire!'):'Fly through a glowing ring!',w/2,h*.745,Math.min(size*1.1,w/18),'center')
   return
  }
- const message=time-impact<.8?'Oops!':damage?'Fly through rings to repair!':time-repaired<1.5?'All fixed!':'Dodge the ducks!'
+ const message=time-impact<.8?'Oops!':damage?'Fly through rings to repair!':time-repaired<1.5?'All fixed!':sky.stage?'Dodge the eagles!':'Dodge the ducks!'
  if(damage||time-repaired<1.5||time-flock.arrival<2.6)
   badge(message,w/2,h*.745,Math.min(size*1.1,w/17),'center')
 }
@@ -994,14 +1007,19 @@ function frame(now){
  if(mode===1)rainbowTrails.update()
  renderer.render(scene,camera)
  drawCombo(dt)
- if(mode===1)flightStick(2*x-1,1-2*y)
+ if(mode===1){
+  if(sky.victory){
+   ctx.fillStyle='rgba(53,24,117,.34)'
+   ctx.fillRect(0,0,w,h)
+  }else if(sky.laser?.bolt.visible)drawLaser()
+  flightStick(2*x-1,1-2*y)
+ }
  if(mode===2&&race.finish?.crossed){
   ctx.fillStyle='rgba(27,12,78,'+(.64*clamp((time-race.finish.crossed)*3))+')'
   ctx.fillRect(0,0,w,h)
  }
  for(const p of particles){
   p.life-=dt;p.a+=dt*p.vx;p.b+=dt*p.vy
-  if(mode!==2){flutter(p,dt);continue}
   if(p.spark){
    p.vy+=dt*h*.7
    ctx.globalAlpha=clamp(p.life*2.7)
@@ -1010,6 +1028,7 @@ function frame(now){
    ctx.globalAlpha=1
    continue
   }
+  if(mode!==2){flutter(p,dt);continue}
   p.vy+=dt*480
   oval(ctx,p.a,p.b,5,9,p.c,p.life*9)
  }
@@ -1017,12 +1036,12 @@ function frame(now){
  const size=clamp(w/36,19,42)
  if(mode!==2)badge(['Pops','Rings'][mode]+'  '+score,24,40,size)
  if(!touchPlay)badge('Esc  •  Pause',w-24,38,size*.65,'right')
- if(mode===1&&score>=duckThreshold)flightHud(size)
+ if(mode===1)skyHud(size)
  if(mode===2){
   raceHud(size,speed)
   if(!race.finish?.crossed)steeringWheel(2*x-1)
  }
- if(time<4&&!combo&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
+ if(time<4&&!combo&&!(mode===1&&sky.stage)&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
  if(mode===0){reticle();if(blast)drawBlast();if(bonusBurst)drawBonusBurst()}
 }
 requestAnimationFrame(frame)
