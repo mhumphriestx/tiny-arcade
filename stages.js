@@ -164,22 +164,24 @@ function buildGate(){
 }
 function startFinish(){
  stopBoostSound()
- race.slow=race.boost=race.until=0
+ race.slow=race.until=0
+ race.boost=time+5
+ boostSound()
  finishGate??=buildGate()
  const gate=finishGate
  // Start beyond the fog with a valid position even on the pickup frame.
  const ahead=roadLength-12
  gate.position.set(curve(distance+ahead)-curve(distance),0,-ahead)
  scene.add(gate)
- race.finish={gate,at:distance+ahead,start:time,speed:18}
+ race.finish={gate,at:distance+ahead,start:time,speed:18,nextBurst:0,burst:0}
 }
 function updateFinish(){
  const f=race.finish,t=time-f.start
  x=y=.5
- // Cruise to the distant gate, then brake just past the stripe.
+ // Victory sprint. Keep the gate on the horizon and slow just before crossing.
  const remaining=f.at-distance
- const target=f.crossed?18*clamp(1-(time-f.crossed)/1.35):18+16*clamp((remaining-18)/70)
- f.speed=18+(target-18)*clamp(t/1.3)
+ const target=f.crossed?18*clamp(1-(time-f.crossed)/1.35):18+42*clamp(remaining/58)
+ f.speed=18+(target-18)*clamp(t/.58)
  if(f.crossed&&time-f.crossed>4.2){
   init((race.stage+1)%stages.length)
  }
@@ -187,8 +189,20 @@ function updateFinish(){
 function moveFinish(road){
  const f=race.finish,z=f.at-distance
  f.gate.position.set(road(z),0,-z)
+ if(z>0&&time>=f.nextBurst){
+  f.nextBurst=time+.47
+  const side=f.burst++%2?1:-1
+  const a=w*(.5+side*(.21+Math.random()*.15)),b=h*(.18+Math.random()*.18)
+  const color=['#fff444','#ff4ab0','#36ffef','#ff9030'][f.burst%4]
+  for(let i=0;i<32;i++){
+   const angle=i*Math.PI/16,speed=Math.min(w,h)*(i%2 ? .26:.47)
+   particles.push({a,b,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-h*.18,
+    life:.82,c:i%5?color:'white',spark:true})
+  }
+ }
  if(z<=0&&!f.crossed){
   f.crossed=time
+  race.boost=0
   coinChime()
   for(let i=0;i<115;i++)particles.push({
    a:w*(i%2),b:h*.72,vx:(i%2?-1:1)*w*(.1+Math.random()*.55),
@@ -214,7 +228,16 @@ function drawStageHud(size){
   trophyScene(time-f.crossed)
   return
  }
- badge('Coins  '+score+' / '+stageGoal,24,37,size)
+ if(f){
+  boostExhaust()
+  const progress=clamp(1-(f.at-distance)/(roadLength-12))
+  const width=Math.min(w*.42,h*.87),left=w/2-width/2,top=h*.18
+  badge('Final boost!',w/2,top*.55,Math.min(w*.065,h*.087),'center')
+  line([left,top,left+width,top],'#18245c',14)
+  line([left,top,left+width*progress,top],'#ffdf26',8)
+  oval(ctx,left+width*progress,top,7,7,'#fff')
+  waveFlag(left+width,top-11,3.6,1)
+ }else badge('Coins  '+score+' / '+stageGoal,24,37,size)
  badge((race.stage+1)+'  •  '+race.theme.name,24,h-34,size*.85)
  if(!f&&race.stage&&time<2.6){
   ctx.globalAlpha=clamp(2.6-time)

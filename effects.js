@@ -70,6 +70,7 @@ function prepareFalls(){
  for(const puff of cloudlets)puff.visible=false
 }
 function spiralDown(enemy){
+ vibrateHit(36)
  impactSound(true)
  let fall=falling.find(f=>!f.body.visible)
  if(!fall){
@@ -321,7 +322,7 @@ function drive(dt,speed,road){
    beep(450,1480,.46)
   }else{
    item.m.visible=false;race.boost=0;race.slow=time+1.15;race.notice='Bump!'
-   stopBoostSound();performanceChange(-2.5);impactSound(false)
+   stopBoostSound();performanceChange(-2.5);impactSound(false);vibrateHit([50,30,40])
   }
  }
  race.shadow.position.x=hero.position.x;race.shadow.rotation.y=hero.rotation.y

@@ -4,10 +4,12 @@
 
 Open the hosted HTTPS site in Chrome. Tap **Parents** and wait for **Ready for offline play**. Tap **Install Tiny Arcade** if offered, or use Chrome's menu to install the app. Launch it from the home screen, then test by reopening in airplane mode. Clearing site data or Android reclaiming storage can remove offline files. Open the site online again to restore them.
 
-- Tap balloons to pop them. In Rainbow Draw, drag a finger to paint and tap Clear to start over. Drag anywhere to steer the plane or car. Lift and reposition your finger without changing course. Sky Flyer fires automatically at approaching biplanes after the power-up.
+- Balloon Pop and Rainbow Draw support multiple fingers. Touches starting along the outer edges are ignored on the playing surface so you can grip the phone. Tap a paint well to hear its name and change the color of new strokes. Tap Clear to start over.
+- In Parents, enable Tilt to steer in Sky Flyer and Turbo Dash. Hold the phone at a comfortable angle when starting or resuming to set the center. Tilt sideways to steer. Tip the top edge away to climb or accelerate and toward you to descend or slow down. Pause and resume to recenter. Vibration is on by default where supported and has a separate switch in Parents.
+- Drag to steer the plane or car, even if motion sensors are unavailable. With tilt off you can lift and reposition your finger without changing course. Sky Flyer fires automatically at approaching biplanes after the power-up.
 - For regular touch play, use the pause button in the upper right. The installed app requests landscape orientation and keeps Android navigation available by default. Fullscreen is optional. On touch devices, opening Parents exits manually enabled fullscreen. The game requests a screen wake lock where supported.
 - Choose **Parents → Start Toddler Mode** before handing over the device. Hold both top corners together for three seconds to pause and open Parents. Choose **Game menu** to switch games, **Done** to stay in Toddler Mode, or **Turn off Toddler Mode** to restore normal controls. Toddler Mode lasts until disabled or the page is reloaded. On desktop, press Escape to pause, then Escape again to open Parents.
-- Toddler Mode hides in-game controls. Android can still exit or switch apps. For additional protection, enable app pinning with a screen lock, launch the installed arcade, then use Recents → app icon → Pin this app. Test unpinning yourself before handing over the phone.
+- Toddler Mode hides navigation controls. Android can still exit or switch apps. For additional protection, enable app pinning with a screen lock, launch the installed arcade, then use Recents → app icon → Pin this app. Test unpinning yourself before handing over the phone.
 
 Open **Parents** to see the running arcade version and check for updates. Tap **Check for updates** to check again. When the download is ready, **Update and restart** returns to the menu, ending any paused game. This restart preserves Toddler Mode. You can also close all arcade windows and reopen to apply a downloaded update.
 
@@ -18,10 +20,10 @@ Open index.html in a desktop browser with WebGL enabled. Keep the files together
 Choose fullscreen in the upper right if desired. Click a game and allow mouse capture if prompted. Wait for the game to start before handing over the mouse.
 
 - Balloon Pop — Aim and click to launch from the center of the platform. Balloons rise at different distances. The slingshot leads moving targets and scores on impact. After 15 pops a black balloon with a yellow lightning bolt appears. It explodes without changing your score.
-- Rainbow Draw - Hold the left mouse button and move to paint. Click Clear to erase the sheet. The drawing stays in memory until cleared or the arcade reloads.
+- Rainbow Draw - Select a color on the left to hear its name. Hold the left mouse button and move to paint. Click Clear to erase the sheet. The drawing stays in memory until cleared or the arcade reloads.
 - Sky Flyer — Move in any direction to steer through gold rings. The plane flies forward automatically. Flocks grow from one duck at 10 rings to two at 15 and three at 20. Each full heart allows one duck. Bumping a duck costs one heart and scatters the flock. Each ring restores one heart. Missing a ring doesn't undo repairs.
   After 25 collected rings, the rings glow turquoise. Fly through a glowing ring to replace ducks with purple biplanes and unlock the machine gun for the rest of the flight. Left-click for a three-shot burst or hold for continuous fire. Shots automatically aim at the nearest approaching plane. Hits count separately from rings.
-- Turbo Dash — Steer sideways to collect coins. Move up for a little more speed and down for a little less. The car stays on the road. The three bars under the coin counter show how busy the track is. Collect coins to introduce turquoise speed boosts, orange jump ramps, then traffic cones. Steer around cones or jump over them. Missed coins and bumps ease the course without subtracting coins.
+- Turbo Dash — Steer sideways to collect coins. Move up for a little more speed and down for a little less. The car stays on the road. The three bars under the coin counter show how busy the track is. Collect coins to introduce turquoise speed boosts, orange jump ramps, then stage obstacles. Steer around obstacles or jump over them. Missed coins and bumps ease the course without subtracting coins.
 
 Press Esc to release the pointer and pause. Select Resume to recapture it or Game menu to switch games. If the browser temporarily refuses capture after Esc, wait a moment and try again.
 
@@ -30,7 +32,7 @@ Mouse capture only applies during active play. The menu and pause screen use the
 Three.js r160 and Fredoka are bundled locally. See THREE-LICENSE.txt and FONT-LICENSE.txt.
 The music note toggles the soundtrack independently. Turbo Dash has its own retro synth track. The other two games use the orchestral theme. The speaker mutes all audio. Music plays during gameplay and pauses with the game.
 
-Collect 50 coins in Turbo Dash to cross the finish line and win a trophy. The race automatically cycles through City, Mountain, Desert, Coast and Forest. Dodge traffic cones, ice crystals, rocks, crabs and fallen logs respectively. Each stage starts with a fresh coin counter and adjusts difficulty as you drive.
+Collect 50 coins in Turbo Dash to trigger an automatic final boost with fireworks and win a trophy. The race automatically cycles through City, Mountain, Desert, Coast and Forest. Dodge traffic cones, ice crystals, rocks, crabs and fallen logs respectively. Each stage starts with a fresh coin counter and adjusts difficulty as you drive.
 
 ## Web deployment
 

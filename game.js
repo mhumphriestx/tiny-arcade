@@ -1,5 +1,5 @@
 ﻿const T=THREE, canvas=$('art'),scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,220)
-const instructions=['Aim and click to launch!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Hold the left mouse button to draw. Click Clear to start again!']
+const instructions=['Aim and click to launch!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Click an ink well, then hold the left mouse button to draw.']
 let renderer,mode=-1,playing=false,muted=false,audio,w,h,x=.5,y=.5,time=0,score=0,particles=[],objects=[],hero,prop,track=[],distance=0,kick=0
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v))
 function resize(){
@@ -46,6 +46,7 @@ const quack=new Audio('quack.wav')
 quack.volume=.65
 // A short cartoon crash with a low impact and two smaller rattles.
 function crash(){
+ vibrateHit([45,35,55])
  if(muted)return
  if(!armed){
   quack.currentTime=0
@@ -90,6 +91,7 @@ function cheer(){
  lastCheer.play().catch(()=>{}) // Keep the original pop if playback is blocked.
 }
 function stopClips(){
+ stopColors()
  stopBoostSound()
  quack.pause();ouch.pause()
  lastCheer?.pause()
@@ -630,6 +632,7 @@ function init(stage=0){
  }
 }
 function celebrate(a,b,ringIndex){
+ vibrateHit(mode===2?12:20)
  score++
  if(mode===0){
   balloonPop();cheer()
@@ -694,6 +697,7 @@ function resetBalloon(o){
  o.m.visible=false
 }
 function explodeBalloon(o){
+ vibrateHit(65)
  blast={a:o.a,b:o.b,r:o.r,start:time}
  impactSound(true)
  if(!muted){
@@ -758,6 +762,7 @@ function reticle(){
 const curve=z=>race.theme.bends(z)
 function travel(dt){
  const fly=mode===1
+ steerByTilt(dt)
  if(!fly&&race.finish)updateFinish()
  const speed=fly?9:roadSpeed()
  distance+=dt*speed
@@ -887,6 +892,14 @@ function frame(now){
  for(const p of particles){
   p.life-=dt;p.a+=dt*p.vx;p.b+=dt*p.vy
   if(mode!==2){flutter(p,dt);continue}
+  if(p.spark){
+   p.vy+=dt*h*.7
+   ctx.globalAlpha=clamp(p.life*2.7)
+   line([p.a,p.b,p.a-p.vx*.075,p.b-p.vy*.075],p.c,3)
+   oval(ctx,p.a,p.b,2,2,'white')
+   ctx.globalAlpha=1
+   continue
+  }
   p.vy+=dt*480
   oval(ctx,p.a,p.b,5,9,p.c,p.life*9)
  }
@@ -896,7 +909,7 @@ function frame(now){
  if(!touchPlay)badge('Esc  •  Pause',w-24,38,size*.65,'right')
  if(mode===1&&score>=duckThreshold)flightHud(size)
  if(mode===2)raceHud(size,speed)
- if(time<4&&(mode!==2||!race.stage)){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
+ if(time<4&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
  if(mode===0){reticle();if(blast)drawBlast()}
 }
 requestAnimationFrame(frame)

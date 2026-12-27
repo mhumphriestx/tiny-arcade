@@ -1,6 +1,6 @@
 ﻿let touchPlay=false,toddler=false,drag=null,holdTimer=0,wake=null
 const parentPanel=$('settings'),contacts=new Map()
-const gameHint=()=>touchPlay?['Tap a balloon to launch!','Drag to fly through the rings!','Drag to steer • Up for speed','Drag to draw. Tap Clear to start again!'][mode]:instructions[mode]
+const gameHint=()=>tiltHint()||(touchPlay?['Tap a balloon to launch!','Drag to fly through the rings!','Drag to steer • Up for speed','Tap a color, then drag to draw!'][mode]:instructions[mode])
 if(navigator.maxTouchPoints)$('hint').textContent='Tap a game to play!'
 
 async function enterLandscape(){
@@ -19,6 +19,9 @@ async function updateWake(){
  }catch{}
 }
 function syncControls(){
+ trackTilt()
+ palette.hidden=!playing||mode!==3
+ for(const button of palette.children)button.classList.remove('aimed')
  $('clearPaper').hidden=!playing||mode!==3
  $('clearPaper').classList.remove('aimed')
  $('parents').hidden=playing||toddler
@@ -75,9 +78,12 @@ document.addEventListener('keydown',e=>{
  if(toddler&&e.key==='Escape'&&!parentPanel.open&&!playing){e.preventDefault();openParents()}
 })
 function checkCorners(){
+ if(!toddler)return
  const points=[...contacts.values()]
- const size=Math.min(82,innerHeight*.22,innerWidth*.23)
- const both=points.some(p=>p.x<size&&p.y<size)&&points.some(p=>p.x>w-size&&p.y<size)
+ const size=Math.min(76,h*.19,w*.2)
+ const left=points.find(p=>p.x<size&&p.y<size)
+ const right=points.find(p=>p.x>w-size&&p.y<size)
+ const both=left&&right&&Math.abs(left.down-right.down)<850
  if(both&&!holdTimer){
   endStroke();drag=null
   $('corners').classList.add('holding')
@@ -92,25 +98,35 @@ function contact(e){
  const id=e.pointerId,px=e.clientX,py=e.clientY
  if(e.type==='pointerup'||e.type==='pointercancel'){
   contacts.delete(id)
-  if(drag?.id===id){drag=null;endStroke()}
+  endStroke(id)
+  if(drag?.id===id)drag=null
   checkCorners()
   return
  }
- if(e.type==='pointerdown'||contacts.has(id)){
-  contacts.set(id,{x:px,y:py})
-  if(toddler)checkCorners()
+ const down=e.type==='pointerdown'
+ if(down){
+  // A grip stays ignored even if the finger slides inwards. Active
+  // strokes can still reach the edges, and the parent gesture sees all fingers.
+  const side=Math.min(40,w*.045),top=Math.min(18,h*.04)
+  const grip=e.pointerType==='touch'&&(px<side||px>w-side||py<top||py>h-top||
+   (toddler&&py<52&&(px<52||px>w-52)))
+  contacts.set(id,{down:e.timeStamp,x:px,y:py,startX:px,startY:py,grip})
  }
- if(!playing||!touchPlay||holdTimer||e.target!==canvas)return
- if(e.type==='pointerdown'){
+ const point=contacts.get(id)
+ if(!point)return
+ point.x=px;point.y=py
+ checkCorners()
+ if(!playing||!touchPlay||holdTimer||point.grip||e.target!==canvas)return
+ if(down){
   e.preventDefault()
   canvas.setPointerCapture(id)
   if(mode===0){x=px/w;y=py/h;launchShot()}
-  else if(!drag){
-   drag={id,px,py}
-   if(mode===3)startStroke(px,py)
-  }
- }else if(drag?.id===id){
-  if(mode===3){drawTo(px,py);return}
+  else if(mode===3)startStroke(px,py,id)
+ }else if(mode===3)drawTo(px,py,id)
+ else if(mode===1||mode===2){
+  // A stationary contact never owns steering.
+  if(!drag&&Math.hypot(px-point.startX,py-point.startY)>4)drag={id,px:point.startX,py:point.startY}
+  if(drag?.id!==id)return
   x=clamp(x+(px-drag.px)/(w*.57))
   y=clamp(y+(py-drag.py)/(h*.68))
   drag.px=px;drag.py=py
