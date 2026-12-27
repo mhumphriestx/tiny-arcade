@@ -231,7 +231,7 @@ function prepareRace(){
  }
  for(const item of items){item.m.visible=false;scene.add(item.m)}
  race={coinStreak:0,skid:{active:false,ready:0,nextPuff:0,cursor:0,puffs:[],last:null},
-  skill:0,next:0,serial:0,boost:0,boostLevel:0,boostView:0,slow:0,jump:-10,notice:'',until:0,
+  skill:0,next:0,serial:0,boost:0,boostLevel:0,boostView:0,slow:0,jump:-10,jumpRoll:0,notice:'',until:0,
   shadow:ball(scene,0x170f33,0,.055,0,1.59,.016,2.22,true)}
 }
 function raceLevel(){
@@ -262,26 +262,28 @@ function roadSpeed(){
  if(race.finish)return race.finish.speed
  return (18+(1-2*y)*4)*(time<race.slow ? .63:time<race.boost?(race.boostLevel===2?1.92:1.52):1)
 }
+function spawnItem(kind,slot,lane){
+ const item=items.find(o=>o.kind===kind&&!o.m.visible)
+ if(!item)return
+ item.at=(slot+.5)*coinSpacing
+ item.lane=lane
+ item.m.scale.setScalar(1);item.m.visible=true;item.used=false
+}
 function placeItem(level){
  // Use gaps between coin lines. Schedule further apart at lower levels.
  const slot=Math.ceil((distance+itemLookahead)/coinSpacing-.5)
  const kind=level===1?'boost':level===2?['ramp','boost'][race.serial%2]:['obstacle','boost','ramp'][race.serial%3]
- const item=items.find(o=>o.kind===kind&&!o.m.visible)
- if(item){
-  item.at=(slot+.5)*coinSpacing
-  item.lane=kind==='obstacle'?[-3,0,3][Math.floor(Math.random()*3)]:coinLane(slot)
-  item.m.scale.setScalar(1);item.m.visible=true;item.used=false
- }
+ spawnItem(kind,slot,kind==='obstacle'?[-3,0,3][Math.floor(Math.random()*3)]:coinLane(slot))
  // Schedule just after the preceding slot, keeping frame rounding from skipping a gap.
  race.next=(slot+.5+3-level)*coinSpacing-itemLookahead+.01
  race.serial++
 }
 // Project the exhaust along the car's local axis, including its pitch on ramps.
 const tailpipe=new THREE.CylinderGeometry(1,1,1,6).rotateX(Math.PI/2)
-function addTailpipes(){
+function addTailpipes(body){
  for(const side of [-1,1]){
-  shape(hero,tailpipe,0xc4d4ff,side*.64,.32,2.015,.18,.16,.18)
-  shape(hero,tailpipe,0x191537,side*.64,.32,2.11,.144,.128,.015,true)
+  shape(body,tailpipe,0xc4d4ff,side*.64,.32,2.015,.18,.16,.18)
+  shape(body,tailpipe,0x191537,side*.64,.32,2.11,.144,.128,.015,true)
  }
 }
 function boostExhaust(){
@@ -292,9 +294,9 @@ function boostExhaust(){
  const point=new THREE.Vector3()
  for(const side of [-1,1]){
   const phase=time*36+side*1.8
-  point.set(side*.64,.32,2.12).applyMatrix4(hero.matrixWorld).project(camera)
+  point.set(side*.64,.32,2.12).applyMatrix4(race.body.matrixWorld).project(camera)
   const a=(point.x+1)*w/2,b=(1-point.y)*h/2
-  point.set(side*.64,.32,3.82).applyMatrix4(hero.matrixWorld).project(camera)
+  point.set(side*.64,.32,3.82).applyMatrix4(race.body.matrixWorld).project(camera)
   const dx=(point.x+1)*w/2-a,dy=(1-point.y)*h/2-b
   const length=clamp(Math.hypot(dx,dy),h*.10,h*.175)*strength*(hot?1.38:1)
   const radius=h*(hot ? .033:.026)
@@ -399,6 +401,9 @@ function drive(dt,speed,road){
  if(!race.finish&&level&&distance>=race.next)placeItem(level)
  const air=time-race.jump
  const jumping=air<1.05
+ // Leave the ground before turning and level out just before touchdown.
+ const progress=clamp((air-.06)/.91)
+ race.rollPivot.rotation.z=jumping?race.jumpRoll*Math.PI*(1-Math.cos(Math.PI*progress)):0
  hero.position.y=jumping?Math.max(0,.96+8*air-8.5*air*air):0
  hero.rotation.x=jumping ? .22-.45*air:0
  hero.rotation.z=time<race.slow ? .06*Math.sin(time*33):0
@@ -406,6 +411,7 @@ function drive(dt,speed,road){
   if(!item.m.visible)continue
   const z=item.at-distance
   if(z< -6){item.m.visible=false;continue}
+  if(item.crab)scuttle(item)
   item.m.position.set(road(z)+item.lane,0,-z)
   if(race.finish){
    const scale=clamp(1-(time-race.finish.start)*1.5)
@@ -424,7 +430,9 @@ function drive(dt,speed,road){
   if(item.kind==='boost'){
    triggerBoost()
   }else if(item.kind==='ramp'){
-   race.jump=time;race.notice='Wheee!'
+   race.jump=time
+   race.jumpRoll=race.coinStreak>=3?(hero.position.x>0?-1:1):0
+   race.notice=race.jumpRoll?'Barrel roll!':'Wheee!'
    beep(450,1480,.46)
   }else{
    item.m.visible=false;race.boost=race.boostLevel=0;race.slow=time+1.15;race.notice='Bump!'

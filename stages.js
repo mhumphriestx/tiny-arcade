@@ -18,13 +18,20 @@ function coinLane(index){
 function setupStage(stage){
  race.stage=stage
  race.theme=stages[stage]
+ // A visible opening pad bridges the first five-coin boost to the regular pads.
+ spawnItem('boost',6,(coinLane(5)+coinLane(6))/2)
  for(const item of items){
   if(item.kind!=='obstacle')continue
   // Keep the city cone, replacing the other model only on a stage change.
   const [cone,old]=item.m.children
   cone.visible=stage===0
   if(old)item.m.remove(old)
-  if(stage)stageObstacle(group(item.m),stage)
+  item.crab=null
+  if(stage){
+   const model=group(item.m)
+   stageObstacle(model,stage)
+   if(stage===3)item.crab=model
+  }
  }
  scene.fog.color.setHex(race.theme.fog)
  background(2)
@@ -367,6 +374,16 @@ function presenter(t){
 const stone=new THREE.DodecahedronGeometry(1)
 const ice=new THREE.OctahedronGeometry(1)
 const timber=new THREE.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2)
+function scuttle(item){
+ // The same lateral position drives the crab model and the collision check.
+ const phase=time*1.35+item.at*.071
+ item.lane=4.15*Math.sin(phase)
+ const stride=Math.cos(phase)*Math.sin(time*18+item.at)
+ item.crab.legs.forEach((leg,i)=>{
+  leg.position.y=.29+.085*Math.max(0,i%2?stride:-stride)
+  leg.rotation.z=-Math.sign(leg.position.x)*.5+stride*.18
+ })
+}
 function stageObstacle(m,stage){
  ball(m,0x251c43,0,.06,0,1.16,.026,.69,true)
  if(stage===1){
@@ -381,10 +398,11 @@ function stageObstacle(m,stage){
   shape(m,stone,0xff9e4a,.56,.4,.38,.64,.55,.61)
   shape(m,stone,0xffba58,-.74,.26,.49,.51,.35,.43)
  }else if(stage===3){
+  m.legs=[]
   ball(m,0xff3417,0,.64,0,.81,.57,.59)
   ball(m,0xffab53,0,.47,.32,.57,.32,.31)
   for(const s of [-1,1]){
-   for(let i=0;i<3;i++)ball(m,0xfa391f,.75*s,.29,.42-i*.39,.49,.105,.13).rotation.z=-s*.5
+   for(let i=0;i<3;i++)m.legs.push(ball(m,0xfa391f,.75*s,.29,.42-i*.39,.49,.105,.13))
    ball(m,0xff3919,s*.89,.92,0,.42,.13,.15).rotation.z=s*.94
    ball(m,0xff3819,s*1.13,1.31,0,.32,.26,.26)
    for(const j of [-1,1])ball(m,0xff5a22,s*1.13+j*.18,1.49,0,.13,.24,.2).rotation.z=-j*.38

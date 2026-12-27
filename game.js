@@ -622,35 +622,40 @@ const coupe=coupeShell(),wheel=new T.CylinderGeometry(1,1,1,24).rotateZ(Math.PI/
 function car(){
  hero=group()
  prepareRace()
- hero.add(coupe)
- addTailpipes()
+ // Spin around the car's center while the camera follows the jump arc.
+ race.rollPivot=group(hero)
+ race.rollPivot.position.y=.65
+ const body=race.body=group(race.rollPivot)
+ body.position.y=-.65
+ body.add(coupe)
+ addTailpipes(body)
  const carbon=0x120f23
  for(const s of [-1,1]){
   for(const z of [-1.42,1.38]){
-   shape(hero,wheel,carbon,s*1.1,.395,z,.4,.405,.405)
-   shape(hero,wheel,0x535067,s*1.31,.395,z,.035,.29,.29)
-   shape(hero,wheel,navy,s*1.33,.395,z,.025,.23,.23)
+   shape(body,wheel,carbon,s*1.1,.395,z,.4,.405,.405)
+   shape(body,wheel,0x535067,s*1.31,.395,z,.035,.29,.29)
+   shape(body,wheel,navy,s*1.33,.395,z,.025,.23,.23)
   }
-  box(hero,carbon,s*1.2,.23,0,.12,.12,2.17)
-  box(hero,carbon,s*1.11,.88,-.72,.36,.06,.09)
-  box(hero,gold,s*1.32,.94,-.71,.26,.13,.22).rotation.y=s*.32
-  box(hero,white,s*.71,.46,-2.268,.45,.07,.04,true)
+  box(body,carbon,s*1.2,.23,0,.12,.12,2.17)
+  box(body,carbon,s*1.11,.88,-.72,.36,.06,.09)
+  box(body,gold,s*1.32,.94,-.71,.26,.13,.22).rotation.y=s*.32
+  box(body,white,s*.71,.46,-2.268,.45,.07,.04,true)
  }
  // Louvers across the sloped engine cover.
  for(let j=0;j<5;j++){
-  box(hero,0x373454,0,1.275-j*.054,.47+j*.19,1.48,.05,.104).rotation.x=.2
+  box(body,0x373454,0,1.275-j*.054,.47+j*.19,1.48,.05,.104).rotation.x=.2
  }
- box(hero,carbon,0,.685,1.962,2.33,.293,.065)
- box(hero,carbon,0,.305,1.964,2.14,.21,.07)
- box(hero,gold,0,.935,1.866,2.38,.067,.18)
- box(hero,0xeaefff,0,.569,2.013,.36,.105,.026,true)
+ box(body,carbon,0,.685,1.962,2.33,.293,.065)
+ box(body,carbon,0,.305,1.964,2.14,.21,.07)
+ box(body,gold,0,.935,1.866,2.38,.067,.18)
+ box(body,0xeaefff,0,.569,2.013,.36,.105,.026,true)
  for(const s of [-1,1]){
-  box(hero,carbon,s*.88,.49,1.987,.64,.16,.05).rotation.z=s*.23
-  for(const j of [.18,.36,.93])box(hero,carbon,s*j,.234,2.015,.047,.19,.15)
+  box(body,carbon,s*.88,.49,1.987,.64,.16,.05).rotation.z=s*.23
+  for(const j of [.18,.36,.93])box(body,carbon,s*j,.234,2.015,.047,.19,.15)
   // Forked LED signatures with hot cores.
   for(const [x,y,width,angle] of [[.534,.686,.53,0],[.936,.744,.35,.33],[.936,.628,.35,-.33]]){
-   box(hero,0xff0036,s*x,y,2.014,width,.084,.027,true).rotation.z=angle*s
-   box(hero,0xffb394,s*x,y,2.034,width,.028,.014,true).rotation.z=angle*s
+   box(body,0xff0036,s*x,y,2.014,width,.084,.027,true).rotation.z=angle*s
+   box(body,0xffb394,s*x,y,2.034,width,.028,.014,true).rotation.z=angle*s
   }
  }
 }
