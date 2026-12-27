@@ -9,7 +9,7 @@ const release=prefix+arcadeVersion
 const assets=['index.html','version.js','mobile.css','manifest.webmanifest','icon-192.png','icon-512.png',
  'icon-maskable.png','three.min.js','fredoka.woff2','art.js','controls.js','drawing.js','game.js','range.js','effects.js','stages.js','mobile.js',
  'color-red.wav','color-orange.wav','color-yellow.wav','color-green.wav','color-blue.wav','color-purple.wav',
- 'ouch.wav','whoa.wav','boom.wav','amazing.wav','quack.wav','retro.wav','soaring.wav']
+ 'ouch.wav','whoa.wav','boom.wav','amazing.wav','quack.wav','crowd.wav','skid.wav','retro.wav','soaring.wav']
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(release).then(cache=>cache.addAll(

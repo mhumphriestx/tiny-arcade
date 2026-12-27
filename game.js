@@ -106,6 +106,7 @@ function stopClips(){
  activePops.clear()
  stopColors()
  stopBoostSound()
+ crowd.pause();screech.pause()
  quack.pause();ouch.pause()
  lastCheer?.pause()
  nextCheer=0
@@ -805,6 +806,7 @@ function travel(dt){
  }else{
   hero.rotation.y-=Math.atan(road(2)*.5)*.7
   drive(dt,speed,road)
+  updateSkid(dx)
   for(let i=0;i<track.length;i++){
    const z=((i-distance)%roadLength+roadLength+7)%roadLength-7
    const m=track[i];m.position.set(road(z),0,-z)

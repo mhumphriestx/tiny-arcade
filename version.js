@@ -1,2 +1,2 @@
 // Increment once per published build. Shared by the game and the service worker.
-const arcadeVersion='11'
+const arcadeVersion='12'

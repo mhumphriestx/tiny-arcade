@@ -100,7 +100,7 @@ function updateFalls(dt){
   f.lastPuff=t
   let puff=cloudlets.find(p=>!p.visible)
   if(!puff){
-   puff=new T.Mesh(sphere,new T.MeshBasicMaterial({transparent:true,depthWrite:false}))
+   puff=new THREE.Mesh(sphere,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}))
    cloudlets.push(puff)
   }
   scene.add(puff);puff.visible=true;puff.position.copy(f.body.position)
@@ -125,7 +125,7 @@ function trackItem(kind){
   const cone=group(m)
   box(cone,navy,0,.11,0,1.8,.2,1.5)
   for(const [y,r1,r2,height,color] of [[.53,.48,.77,.72,0xff4500],[1.06,.32,.48,.34,white],[1.52,.06,.32,.59,0xff4500]]){
-   shape(cone,new T.CylinderGeometry(r1,r2,height,12),color,0,y,0,1)
+   shape(cone,new THREE.CylinderGeometry(r1,r2,height,12),color,0,y,0,1)
   }
  }else{
   const ramp=kind==='ramp'
@@ -141,16 +141,97 @@ function trackItem(kind){
  }
  return {m,kind}
 }
+const crowd=new Audio('crowd.wav'),screech=new Audio('skid.wav')
+crowd.volume=.86
+screech.volume=.44
+function playRaceClip(clip){
+ if(muted||!playing)return
+ clip.currentTime=0
+ clip.play().catch(()=>{})
+}
+
+// Keep short tracks in road coordinates so they stay on the asphalt as it curves.
+const rubber=new THREE.MeshBasicMaterial({color:0x170e25,transparent:true,opacity:.74,depthWrite:false})
+const tread=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)
+const marks=Array.from({length:48},()=>new THREE.Mesh(tread,rubber))
+function updateSkid(dx){
+ const s=race.skid
+ for(const mark of marks){
+  if(!mark.visible)continue
+  mark.position.z=distance-mark.at
+  if(mark.position.z>8)mark.visible=false
+  else mark.position.x=mark.lateral-curve(distance)
+ }
+ // Steering error drives the car's sideways velocity. Use separate thresholds
+ // to keep small corrections and holding a steady lane quiet.
+ const grounded=!race.finish&&time>=race.slow&&time-race.jump>=1.05&&hero.position.y===0
+ const sharp=grounded&&Math.abs(dx)>(s.active ? .54:1.45)
+ if(!sharp){
+  s.active=false
+  s.last=null
+  if(!grounded)screech.pause()
+  return
+ }
+ if(!s.active&&time>=s.ready){
+  playRaceClip(screech)
+  s.ready=time+.85
+ }
+ s.active=true
+ if(s.last&&distance-s.last.distance<.15)return
+ const yaw=hero.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw)
+ const tires=[]
+ for(const side of [-1,1]){
+  const lateral=curve(distance)+hero.position.x+side*1.1*cos+1.38*sin
+  const at=distance-1.38*cos+side*1.1*sin
+  const prev=s.last?.tires[tires.length]
+  tires.push({lateral,at})
+  if(prev){
+   const mark=marks[s.cursor++%marks.length]
+   const across=lateral-prev.lateral,forward=at-prev.at
+   mark.at=(prev.at+at)*.5
+   mark.lateral=(prev.lateral+lateral)*.5
+   mark.position.set(mark.lateral-curve(distance),.064,distance-mark.at)
+   mark.rotation.y=-Math.atan2(across,forward)
+   mark.scale.set(.33,1,Math.hypot(across,forward)+.05)
+   mark.visible=true
+  }
+  if(time>=s.nextPuff)s.puffs.push({lateral,at,side,start:time})
+ }
+ if(time>=s.nextPuff)s.nextPuff=time+.032
+ s.last={distance,tires}
+}
+function tireSmoke(){
+ const s=race.skid
+ if(!s.puffs.length)return
+ s.puffs=s.puffs.filter(p=>time-p.start<.42)
+ ctx.save()
+ const point=new THREE.Vector3()
+ for(const p of s.puffs){
+  const age=time-p.start
+  const z=distance-p.at
+  if(z>camera.position.z-1)continue
+  point.set(p.lateral-curve(distance)+p.side*(.18+age*1.6),.16+age*2.2,z).project(camera)
+  const a=(1+point.x)*w/2,b=(1-point.y)*h/2,r=h*(.015+age*.19)
+  ctx.globalAlpha=.55*(1-age/.42)
+  oval(ctx,a,b,r,r*.78,'#ced5f5')
+  oval(ctx,a+p.side*r*.42,b-r*.41,r*.74,r*.72,'#fff')
+ }
+ ctx.restore()
+}
+
 const items=[]
 function prepareRace(){
- scene.add(slipstream.mesh)
+ crowd.pause();screech.pause()
+ for(const mark of marks)mark.visible=false
+ scene.add(slipstream.mesh,...marks)
  slipstream.mesh.visible=false
  if(!items.length)for(const kind of ['boost','ramp','obstacle']){
   // Enough slots even when a level change schedules consecutive items of one kind.
   for(let i=0;i<5;i++)items.push(trackItem(kind))
  }
  for(const item of items){item.m.visible=false;scene.add(item.m)}
- race={skill:0,next:0,serial:0,boost:0,boostLevel:0,boostView:0,slow:0,jump:-10,notice:'',until:0,
+ race={skid:{active:false,ready:0,nextPuff:0,cursor:0,puffs:[],last:null},
+  skill:0,next:0,serial:0,boost:0,boostLevel:0,boostView:0,slow:0,jump:-10,notice:'',until:0,
   shadow:ball(scene,0x170f33,0,.055,0,1.59,.016,2.22,true)}
 }
 function raceLevel(){
@@ -190,7 +271,7 @@ function boostExhaust(){
  if(remaining<=0)return
  const hot=race.boostLevel===2
  const strength=clamp(remaining*6)
- const point=new T.Vector3()
+ const point=new THREE.Vector3()
  for(const side of [-1,1]){
   const phase=time*36+side*1.8
   point.set(side*.64,.32,2.12).applyMatrix4(hero.matrixWorld).project(camera)
@@ -361,6 +442,7 @@ function superRush(remaining){
 function raceHud(size,speed){
  drawStageHud(size)
  if(race.finish)return
+ tireSmoke()
  if(race.boostLevel===2&&time<race.boost)superRush(race.boost-time)
  boostExhaust()
  badge(Math.round(speed*3.6)+' km/h',w-24,h-36,size,'right')
