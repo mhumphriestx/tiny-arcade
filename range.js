@@ -176,7 +176,11 @@ function recordPop(){
  const count=recentPops.length
  if(count<3)return
  // Simultaneous touches share one chirp and one smooth fade-in.
- if(!combo)combo={start:time,sound:-1}
+ if(!combo)combo={start:time,sound:-1,glow:0,rewarded:false}
+ if(count>=5&&!combo.rewarded){
+  combo.rewarded=true
+  spawnBonus(true)
+ }
  combo.count=count
  combo.last=time
  if(time-combo.sound>=.14){
@@ -186,12 +190,16 @@ function recordPop(){
  }
 }
 
-function drawCombo(){
+function drawCombo(dt){
  if(!combo)return
  const age=time-combo.start,since=time-combo.last
  if(since>=1.8){combo=null;return}
  const opacity=clamp(age/.18)*clamp((1.8-since)/.85)
- const span=Math.min(w,h),depth=span*.16
+ // Ease between levels and cap the glow so the targets stay clear.
+ const target=clamp((combo.count-3)/5)**.7
+ combo.glow+=(target-combo.glow)*(1-Math.exp(-12*dt))
+ const power=combo.glow
+ const span=Math.min(w,h),depth=span*(.16+.16*power)
  ctx.save()
  // Four translucent bands leave the center and the reticle clear.
  for(let i=0;i<4;i++){
@@ -202,18 +210,18 @@ function drawCombo(){
   const glow=ctx.createLinearGradient(0,0,0,depth)
   for(let j=0;j<=6;j++){
    const hue=(age*95+i*90+j*44)%360
-   glow.addColorStop(j/6,'hsla('+hue+',100%,76%,'+(.55*(1-j/6)**1.7)+')')
+   glow.addColorStop(j/6,'hsla('+hue+',100%,'+(76-10*power)+'%,'+((.55+.35*power)*(1-j/6)**(1.7-.5*power))+')')
   }
   ctx.globalAlpha=opacity
   ctx.fillStyle=glow
   ctx.fillRect(0,0,length,depth)
-  for(let j=0;j<6;j++){
-   const phase=i*6+j
+  for(let j=0;j<12;j++){
+   const phase=i*12+j
    const shine=.5+.5*Math.sin(phase*5+age*5)
-   const r=span*(.005+.014*shine)
-   const a=length*(j+.5+.2*Math.sin(age*2+phase))/6
+   const r=span*(.005+.014*shine)*(1+.45*power)
+   const a=length*(j+.5+.2*Math.sin(age*2+phase))/12
    const b=depth*(.15+.33*((phase*.618)%1))
-   ctx.globalAlpha=opacity*shine*.9
+   ctx.globalAlpha=opacity*shine*.9*(j%2?power:1)
    oval(ctx,a,b,r*.22,r,'white')
    oval(ctx,a,b,r,r*.22,'white')
   }
@@ -247,8 +255,7 @@ function balloons(dt){
  flyShots()
 }
 
-// Only one bonus can be present. Its changing paint is never shared with
-// ordinary balloons, which reuse materials by color.
+// Timed and combo balloons share the cycling paint.
 const bonusPaint=new T.MeshPhongMaterial({shininess:65,specular:0xffffff})
 const bonusRing=new T.TorusGeometry(1,.035,6,48)
 const shineShape=new T.Shape()
@@ -259,7 +266,7 @@ for(let i=0;i<8;i++){
 shineShape.closePath()
 const shineGeo=new T.ShapeGeometry(shineShape)
 let nextBonus,bonusBurst
-function spawnBonus(){
+function spawnBonus(reward=false){
  const m=group()
  m.add(new T.Mesh(sphere,bonusPaint))
  m.children[0].scale.set(1,1,.4)
@@ -271,6 +278,14 @@ function spawnBonus(){
  const sparkles=[]
  for(let i=0;i<8;i++)sparkles.push(shape(m,shineGeo,i%2?white:0xffd400,0,0,0,1,1,1,true))
  const o={m,sparkles,bonus:true,phase:12,depth:10.7,x:.19+Math.random()*.62,y:.96,rate:.088}
+ if(reward){
+  // Make the prize immediately hittable, away from an existing super balloon.
+  const other=objects.find(b=>b.bonus)
+  if(other)o.x=other.x<.5 ? .76:.24
+  o.y=.66
+  placeBalloon(o)
+  shineBonus(o)
+ }
  objects.push(o)
  nextBonus=Infinity
 }
@@ -293,7 +308,7 @@ function shineBonus(o){
 function retireBonus(o){
  scene.remove(o.m)
  objects.splice(objects.indexOf(o),1)
- nextBonus=time+16+Math.random()*8
+ if(!objects.some(b=>b.bonus))nextBonus=time+16+Math.random()*8
 }
 function clearBalloons(bonus){
  // Take the snapshot before awarding points, since crossing 15 can add a balloon.
@@ -310,6 +325,7 @@ function clearBalloons(bonus){
     life:.7+Math.random()*.45,spin:Math.random()*16-8,size:clamp(o.r*.23,5,14),
     star:j%5===0,c:['#ff3a62','#ffd22e','#16ffd5','#a968ff','#fff','#1d7bff'][j%6]})
   }
+  if(o.bonus){retireBonus(o);continue}
   resetBalloon(o)
   // Stagger the next wave so empty lanes fill quickly.
   o.y=deckEdge+o.m.scale.y*camera.projectionMatrix.elements[5]/(2*o.depth)+o.rate*(.2+Math.random()*1.5)

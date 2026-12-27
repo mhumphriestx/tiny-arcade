@@ -901,7 +901,7 @@ function frame(now){
  if(mode===3)return drawFrame()
  const speed=mode?travel(dt):balloons(dt)
  renderer.render(scene,camera)
- if(mode===0)drawCombo()
+ if(mode===0)drawCombo(dt)
  if(mode===1)flightStick(2*x-1,1-2*y)
  if(mode===2&&race.finish?.crossed){
   ctx.fillStyle='rgba(27,12,78,'+(.64*clamp((time-race.finish.crossed)*3))+')'
