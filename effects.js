@@ -44,6 +44,7 @@ function boostSound(){
  }
  const source=audio.createBufferSource()
  source.buffer=boostBuffer
+ if(race.boostLevel===2)source.playbackRate.value=1.24
  source.connect(audio.destination)
  source.onended=()=>{if(boostSource===source)boostSource=null}
  boostSource=source
@@ -149,7 +150,7 @@ function prepareRace(){
   for(let i=0;i<5;i++)items.push(trackItem(kind))
  }
  for(const item of items){item.m.visible=false;scene.add(item.m)}
- race={skill:0,next:0,serial:0,boost:0,boostView:0,slow:0,jump:-10,notice:'',until:0,
+ race={skill:0,next:0,serial:0,boost:0,boostLevel:0,boostView:0,slow:0,jump:-10,notice:'',until:0,
   shadow:ball(scene,0x170f33,0,.055,0,1.59,.016,2.22,true)}
 }
 function raceLevel(){
@@ -160,7 +161,7 @@ function performanceChange(delta){
 }
 function roadSpeed(){
  if(race.finish)return race.finish.speed
- return (18+(1-2*y)*4)*(time<race.slow ? .63:time<race.boost?1.52:1)
+ return (18+(1-2*y)*4)*(time<race.slow ? .63:time<race.boost?(race.boostLevel===2?1.92:1.52):1)
 }
 function placeItem(level){
  // Use gaps between coin lines. Schedule further apart at lower levels.
@@ -187,6 +188,7 @@ function addTailpipes(){
 function boostExhaust(){
  const remaining=race.boost-time
  if(remaining<=0)return
+ const hot=race.boostLevel===2
  const strength=clamp(remaining*6)
  const point=new T.Vector3()
  for(const side of [-1,1]){
@@ -195,14 +197,16 @@ function boostExhaust(){
   const a=(point.x+1)*w/2,b=(1-point.y)*h/2
   point.set(side*.64,.32,3.82).applyMatrix4(hero.matrixWorld).project(camera)
   const dx=(point.x+1)*w/2-a,dy=(1-point.y)*h/2-b
-  const length=clamp(Math.hypot(dx,dy),h*.10,h*.175)*strength
-  const radius=h*.026
+  const length=clamp(Math.hypot(dx,dy),h*.10,h*.175)*strength*(hot?1.38:1)
+  const radius=h*(hot ? .033:.026)
   ctx.save()
   ctx.translate(a,b)
   ctx.rotate(Math.atan2(dy,dx))
   ctx.globalAlpha=strength
-  ctx.shadowColor='#12ecff';ctx.shadowBlur=radius*1.6
-  for(const [scale,color] of [[1,'#285aff'],[.79,'#00eeff'],[.53,'#ffffdf']]){
+  ctx.shadowColor=hot?'#ff4114':'#12ecff';ctx.shadowBlur=radius*1.6
+  const flames=hot?[[1,'#ff1525'],[.83,'#ff6900'],[.61,'#ffce22'],[.37,'#ffffdf']]
+   :[[1,'#285aff'],[.79,'#00eeff'],[.53,'#ffffdf']]
+  for(const [scale,color] of flames){
    const r=radius*scale,l=length*scale*(1+.1*Math.sin(phase+scale*4))
    ctx.fillStyle=color
    ctx.beginPath()
@@ -217,7 +221,7 @@ function boostExhaust(){
    const t=(time*3.4+i*.618)%1
    const offset=Math.sin(i*37+side)*radius*(.7+2*t)
    ctx.globalAlpha=(1-t)*strength
-   line([t*length*1.5,offset,t*length*1.5+radius*.55,offset*1.16],i%3?'#82ffff':'#ffef9b',radius*.18)
+   line([t*length*1.5,offset,t*length*1.5+radius*.55,offset*1.16],i%3?(hot?'#ff8324':'#82ffff'):'#ffef9b',radius*.18)
   }
   ctx.restore()
  }
@@ -247,13 +251,15 @@ function makeSlipstream(){
  function update(road,strength){
   mesh.visible=strength>0
   if(!mesh.visible)return
-  material.opacity=strength*.88
+  const hot=race.boostLevel===2
+  material.color.setRGB(hot?3:1,hot ? .54:1,hot ? .083:1)
+  material.opacity=Math.min(1,strength*.88)
   let vertex=0
   for(let i=0;i<count;i++){
    const side=i%2?1:-1
    const head=(i*13.717-distance%42+42)%42-7
    const lane=side*(i%4<2?5.52:1.7+3.42*((i*.618)%1))
-   const length=3.4+3.1*((i*.414)%1)
+   const length=(3.4+3.1*((i*.414)%1))*(hot?1.55:1)
    const width=(i%4<2 ? .12:.067)*clamp((31-head)/16)
    for(let j=0;j<=segments;j++){
     const z=head+length*j/segments
@@ -270,11 +276,11 @@ function makeSlipstream(){
 const slipstream=makeSlipstream()
 function boostCamera(dt,road){
  // A fast push into boost and a gentler recovery without camera shake.
- const target=clamp((race.boost-time)*4)
+ const target=clamp((race.boost-time)*4)*(race.boostLevel===2?1.27:1)
  const rate=target>race.boostView?12:6
  let amount=race.boostView+(target-race.boostView)*(1-Math.exp(-rate*dt))
  if(!target&&amount<.002)amount=0
- if(target===1&&amount>.998)amount=1
+ if(target&&Math.abs(amount-target)<.002)amount=target
  if(amount!==race.boostView){
   camera.fov=55+amount*10
   camera.updateProjectionMatrix()
@@ -288,6 +294,8 @@ function boostCamera(dt,road){
  slipstream.update(road,amount)
 }
 function drive(dt,speed,road){
+ // Allow a short coast between pads for slower drivers.
+ if(time>race.boost+1.2)race.boostLevel=0
  const level=raceLevel()
  if(!race.finish&&level&&distance>=race.next)placeItem(level)
  const air=time-race.jump
@@ -315,13 +323,15 @@ function drive(dt,speed,road){
   item.used=true
   race.until=time+1.05
   if(item.kind==='boost'){
-   race.slow=0;race.boost=time+2;race.notice='Boost!'
+   race.boostLevel=Math.min(2,race.boostLevel+1)
+   race.slow=0;race.boost=time+2.6
+   race.notice=race.boostLevel===2?'Super boost!':'Boost!'
    boostSound()
   }else if(item.kind==='ramp'){
    race.jump=time;race.notice='Wheee!'
    beep(450,1480,.46)
   }else{
-   item.m.visible=false;race.boost=0;race.slow=time+1.15;race.notice='Bump!'
+   item.m.visible=false;race.boost=race.boostLevel=0;race.slow=time+1.15;race.notice='Bump!'
    stopBoostSound();performanceChange(-2.5);impactSound(false);vibrateHit([50,30,40])
   }
  }
@@ -332,9 +342,26 @@ function drive(dt,speed,road){
   motor.level.gain.setTargetAtTime(time<race.boost ? .073:.052,audio.currentTime,.08)
  }
 }
+// Short ember trails sweep out from the vanishing point, leaving the lane clear.
+function superRush(remaining){
+ const span=Math.min(w,h)
+ ctx.save()
+ for(let i=0;i<36;i++){
+  const t=(i*.618+time*1.75)%1
+  const angle=(i*2.39)%1*1.45-.52
+  const dx=Math.cos(angle)*w*(i%2 ? .6:-.6),dy=Math.sin(angle)*h
+  const r=.29+.85*t*t
+  const a=w*.5+r*dx,b=h*.44+r*dy
+  ctx.globalAlpha=clamp(remaining*4)*Math.sin(t*Math.PI)*.85
+  line([a,b,a-dx*t*.18,b-dy*t*.18],i%3?'#ffae29':'#ffffbf',span*.008*t)
+  oval(ctx,a,b,span*.007*t,span*.007*t,'#fff8bc')
+ }
+ ctx.restore()
+}
 function raceHud(size,speed){
  drawStageHud(size)
  if(race.finish)return
+ if(race.boostLevel===2&&time<race.boost)superRush(race.boost-time)
  boostExhaust()
  badge(Math.round(speed*3.6)+' km/h',w-24,h-36,size,'right')
  for(let i=0;i<3;i++){

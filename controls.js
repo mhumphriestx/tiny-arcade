@@ -74,12 +74,13 @@ function steerByTilt(dt){
  }
  const follow=1-Math.exp(-8*dt)
  x+=(.5+offset(tiltSample.roll-level.roll)-x)*follow
- y+=(.5+offset(tiltSample.pitch-level.pitch)-y)*follow
+ const pitch=offset(tiltSample.pitch-level.pitch)
+ y+=(.5+(mode===1?-pitch:pitch)-y)*follow
 }
 function tiltHint(){
  if(!tiltListening)return ''
  if(!level)return performance.now()-tiltStarted<1300?'Hold steady to center':'No tilt signal • Drag to steer'
- return mode===1?'Tilt to fly • Drag to steer':'Tilt to steer • Tip forward for speed'
+ return mode===1?'Tilt back to climb • Drag to steer':'Tilt to steer • Tip forward for speed'
 }
 
 // Bottom-edge instruments use the same normalized axes as touch, mouse and tilt.

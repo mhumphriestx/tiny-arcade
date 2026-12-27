@@ -22,7 +22,7 @@ function span(rod,start,end){
 }
 function prepareRange(){
  shots=[];blast=null;bonusBurst=null
- nextBonus=12+Math.random()*6
+ nextBonus=10+Math.random()*5
  rangeDeck=group()
  sling=group()
  layoutRange()
@@ -236,7 +236,7 @@ function shineBonus(o){
 function retireBonus(o){
  scene.remove(o.m)
  objects.splice(objects.indexOf(o),1)
- nextBonus=time+20+Math.random()*10
+ nextBonus=time+16+Math.random()*8
 }
 function clearBalloons(bonus){
  // Take the snapshot before awarding points, since crossing 15 can add a balloon.
@@ -258,16 +258,21 @@ function clearBalloons(bonus){
   o.y=deckEdge+o.m.scale.y*camera.projectionMatrix.elements[5]/(2*o.depth)+o.rate*(.2+Math.random()*1.5)
  }
  celebrate(bonus.a,bonus.b,undefined,points)
- beep(490,1480,.34)
+ beep(360,1650,.52)
 }
 function drawBonusBurst(){
  const {a,b,start,points}=bonusBurst,t=(time-start)/1.2
  if(t>=1){bonusBurst=null;return}
  ctx.save()
- ctx.globalAlpha=clamp(1-t*2)
- ctx.lineWidth=6
- ctx.strokeStyle='#fff9a3'
- ctx.beginPath();ctx.arc(a,b,Math.min(w,h)*t*2.5,0,Math.PI*2);ctx.stroke()
+ const span=Math.min(w,h)
+ for(const [i,color] of ['#ff487a','#ffda35','#38ffec'].entries()){
+  const age=t-i*.05
+  if(age<=0||age>.48)continue
+  ctx.globalAlpha=clamp(1-age*2.1)
+  ctx.lineWidth=span*.018
+  ctx.strokeStyle=color
+  ctx.beginPath();ctx.arc(a,b,span*age*2.5,0,Math.PI*2);ctx.stroke()
+ }
  ctx.globalAlpha=clamp((1-t)*4)
  const size=Math.min(w*.085,h*.11,76)
  badge('+'+points,clamp(a,size*1.3,w-size*1.3),clamp(b-t*h*.15,size*1.4,h*.7),size,'center')

@@ -165,6 +165,7 @@ function buildGate(){
 function startFinish(){
  stopBoostSound()
  race.slow=race.until=0
+ race.boostLevel=1
  race.boost=time+5
  boostSound()
  finishGate??=buildGate()
@@ -202,7 +203,7 @@ function moveFinish(road){
  }
  if(z<=0&&!f.crossed){
   f.crossed=time
-  race.boost=0
+  race.boost=race.boostLevel=0
   coinChime()
   for(let i=0;i<115;i++)particles.push({
    a:w*(i%2),b:h*.72,vx:(i%2?-1:1)*w*(.1+Math.random()*.55),

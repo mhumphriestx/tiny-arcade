@@ -20,7 +20,8 @@ function beep(freq,end,duration=.15){
 }
 // A short air snap over a falling rubbery thump. Reuse the samples on rapid hits.
 let popBuffer
-function balloonPop(){
+const activePops=new Set()
+function balloonPop(count=1){
  if(!audio||muted)return
  if(!popBuffer){
   const rate=audio.sampleRate
@@ -36,11 +37,21 @@ function balloonPop(){
    samples[i]=Math.min(1,t*1400)*(snap+thump)
   }
  }
- const source=audio.createBufferSource()
- source.buffer=popBuffer
- source.playbackRate.value=.92+Math.random()*.16
- source.connect(audio.destination)
- source.start()
+ // A deep first snap, a quickening volley and a low final pop.
+ const now=audio.currentTime
+ let delay=0
+ for(let i=0;i<count;i++){
+  const source=audio.createBufferSource()
+  source.buffer=popBuffer
+  const progress=i/count
+  source.playbackRate.value=count===1 ? .92+Math.random()*.16
+   : i===count-1 ? .62 : .76+progress*.95+Math.random()*.12
+  source.connect(audio.destination)
+  source.onended=()=>activePops.delete(source)
+  activePops.add(source)
+  source.start(now+delay)
+  delay+=.092-.05*progress
+ }
 }
 const quack=new Audio('quack.wav')
 quack.volume=.65
@@ -91,6 +102,8 @@ function cheer(){
  lastCheer.play().catch(()=>{}) // Keep the original pop if playback is blocked.
 }
 function stopClips(){
+ for(const source of activePops)source.stop()
+ activePops.clear()
  stopColors()
  stopBoostSound()
  quack.pause();ouch.pause()
@@ -636,7 +649,7 @@ function celebrate(a,b,ringIndex,points=1){
  const previousScore=score
  score+=points
  if(mode===0){
-  balloonPop();cheer()
+  balloonPop(points);cheer()
   if(previousScore<blackThreshold&&score>=blackThreshold)addBalloon(11,true)
  }
  else if(mode===2){performanceChange(1);coinChime();if(score===stageGoal)startFinish()}
@@ -887,7 +900,6 @@ function frame(now){
  const speed=mode?travel(dt):balloons(dt)
  renderer.render(scene,camera)
  if(mode===1)flightStick(2*x-1,1-2*y)
- if(mode===2&&!race.finish?.crossed)steeringWheel(2*x-1)
  if(mode===2&&race.finish?.crossed){
   ctx.fillStyle='rgba(27,12,78,'+(.64*clamp((time-race.finish.crossed)*3))+')'
   ctx.fillRect(0,0,w,h)
@@ -911,7 +923,10 @@ function frame(now){
  if(mode!==2)badge(['Pops','Rings'][mode]+'  '+score,24,40,size)
  if(!touchPlay)badge('Esc  •  Pause',w-24,38,size*.65,'right')
  if(mode===1&&score>=duckThreshold)flightHud(size)
- if(mode===2)raceHud(size,speed)
+ if(mode===2){
+  raceHud(size,speed)
+  if(!race.finish?.crossed)steeringWheel(2*x-1)
+ }
  if(time<4&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
  if(mode===0){reticle();if(blast)drawBlast();if(bonusBurst)drawBonusBurst()}
 }
