@@ -397,7 +397,67 @@ function makeDuck(){
  }
  return {body,wings}
 }
+let ringStreak=0
+// Sample both upper wingtips in world space. Older sections drift back toward
+// the camera as the plane advances, following the bank and pitch of each turn.
+function makeRainbowTrails(){
+ const colors=[0xff3554,0xff9224,0xffed39,0x38ed86,0x27caff,0x974fff].map(c=>new T.Color(c))
+ const capacity=64,history=[]
+ const geometry=new T.BufferGeometry()
+ const vertices=2*colors.length*2*capacity
+ const positions=new T.BufferAttribute(new Float32Array(vertices*3),3).setUsage(T.DynamicDrawUsage)
+ const shades=new T.BufferAttribute(new Float32Array(vertices*4),4).setUsage(T.DynamicDrawUsage)
+ const indices=[],stride=colors.length*4
+ for(let i=0;i<capacity-1;i++)for(let j=0;j<stride;j+=2){
+  const k=i*stride+j
+  indices.push(k,k+1,k+stride,k+1,k+stride+1,k+stride)
+ }
+ geometry.setIndex(indices)
+ geometry.setAttribute('position',positions)
+ geometry.setAttribute('color',shades)
+ const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({
+  side:T.DoubleSide,vertexColors:true,transparent:true,depthWrite:false
+ }))
+ mesh.frustumCulled=false
+ function reset(){
+  history.length=0
+  mesh.visible=false
+ }
+ function update(){
+  if(ringStreak<5){reset();return}
+  hero.updateMatrixWorld()
+  const tips=[-1,1].map(side=>new T.Vector3(side*2.8,.88,-.36).applyMatrix4(hero.matrixWorld))
+  history.unshift({tips,at:time})
+  while(history.length>capacity||time-history[history.length-1].at>.54)history.pop()
+  let k=0
+  for(const sample of history){
+   const t=(time-sample.at)/.54
+   for(let side=0;side<2;side++){
+    const tip=sample.tips[side],head=tips[side]
+    const x=tip.x+(head.x-tip.x)*t*.55+(side?1:-1)*t*t*.65
+    const y=tip.y-.42*t*t+.055*t*Math.sin(sample.at*11)
+    const z=tip.z+t*4.86
+    for(let band=0;band<colors.length;band++){
+     const c=colors[band]
+     for(let edge=0;edge<2;edge++){
+      const offset=.5-(band+edge)/colors.length
+      positions.setXYZ(k,x,y+offset*(.15+.46*t),z)
+      shades.setXYZW(k++,c.r,c.g,c.b,.95*(1-t**3))
+     }
+    }
+   }
+  }
+  geometry.setDrawRange(0,(history.length-1)*stride*3)
+  positions.needsUpdate=shades.needsUpdate=true
+  mesh.visible=true
+ }
+ return {mesh,update,reset}
+}
+const rainbowTrails=makeRainbowTrails()
 function prepareFlight(){
+ ringStreak=0;combo=null
+ rainbowTrails.reset()
+ scene.add(rainbowTrails.mesh)
  prepareFalls()
  armed=firing=false;burst=nextShot=hits=0
  if(!rounds.length)for(let i=0;i<10;i++){
@@ -654,8 +714,14 @@ function celebrate(a,b,ringIndex,points=1){
   if(previousScore<blackThreshold&&score>=blackThreshold)addBalloon(11,true)
  }
  else if(mode===2){performanceChange(1);coinChime();if(score===stageGoal)startFinish()}
- else beep(540,1180,.24)
- if(mode===1){
+ else if(mode===1){
+  ringStreak++
+  if(ringStreak>=3){
+   if(!combo)combo={start:time,glow:0}
+   combo.count=ringStreak
+   const pitch=650+Math.min(ringStreak-3,6)*85
+   beep(pitch,pitch*2.25,.34)
+  }else beep(540,1180,.24)
   if(score===powerThreshold)setGlow(true)
   else if(score>powerThreshold&&!armed)powerUp(ringIndex)
   if(score===duckThreshold){
@@ -827,7 +893,12 @@ function travel(dt){
   return speed
  }
  for(const o of objects){
+  const previousZ=o.z
   o.z-=speed*dt
+  // An uncollected ring breaks the chain only after the hit window closes.
+  if(fly&&o.m.visible&&previousZ>-.78&&o.z<=-.78){
+   ringStreak=0;combo=null
+  }
   if(o.z< (fly?-2:-6)){
    o.z+=objects.length*(fly?21:coinSpacing);o.i+=objects.length;o.m.visible=true
    if(fly)placeRing(o)
@@ -900,8 +971,9 @@ function frame(now){
  time+=dt;ctx.clearRect(0,0,w,h)
  if(mode===3)return drawFrame()
  const speed=mode?travel(dt):balloons(dt)
+ if(mode===1)rainbowTrails.update()
  renderer.render(scene,camera)
- if(mode===0)drawCombo(dt)
+ if(mode===0||mode===1)drawCombo(dt)
  if(mode===1)flightStick(2*x-1,1-2*y)
  if(mode===2&&race.finish?.crossed){
   ctx.fillStyle='rgba(27,12,78,'+(.64*clamp((time-race.finish.crossed)*3))+')'

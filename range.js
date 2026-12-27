@@ -21,7 +21,7 @@ function span(rod,start,end){
  rod.quaternion.setFromUnitVectors(forward,delta.normalize())
 }
 function prepareRange(){
- shots=[];blast=null;bonusBurst=null;recentPops=[];combo=null
+ shots=[];blast=null;bonusBurst=null;recentPops=[];combo=null;popDelay=holdUntil=0
  nextBonus=10+Math.random()*5
  rangeDeck=group()
  sling=group()
@@ -169,10 +169,15 @@ function flyShots(){
  }
 }
 // Count scoring impacts, not pellets launched or points in a super-balloon clear.
-let recentPops=[],combo=null
+let recentPops=[],combo=null,popDelay=0,holdUntil=0
+// Freeze the scoring window during refills while the shimmer keeps moving.
+function popClock(){
+ return time-popDelay+Math.max(0,holdUntil-time)
+}
 function recordPop(){
- recentPops=recentPops.filter(t=>time-t<=3)
- recentPops.push(time)
+ const now=popClock()
+ recentPops=recentPops.filter(t=>now-t<=3)
+ recentPops.push(now)
  const count=recentPops.length
  if(count<3)return
  // Simultaneous touches share one chirp and one smooth fade-in.
@@ -182,7 +187,7 @@ function recordPop(){
   spawnBonus(true)
  }
  combo.count=count
- combo.last=time
+ combo.last=now
  if(time-combo.sound>=.14){
   const pitch=650+Math.min(count-3,6)*85
   beep(pitch,pitch*2.25,.34)
@@ -192,7 +197,7 @@ function recordPop(){
 
 function drawCombo(dt){
  if(!combo)return
- const age=time-combo.start,since=time-combo.last
+ const age=time-combo.start,since=mode===1?0:popClock()-combo.last
  if(since>=1.8){combo=null;return}
  const opacity=clamp(age/.18)*clamp((1.8-since)/.85)
  // Ease between levels and cap the glow so the targets stay clear.
@@ -229,7 +234,9 @@ function drawCombo(dt){
  }
  ctx.globalAlpha=opacity
  const size=Math.min(w*.062,h*.072,46)
- badge(combo.count+' pop combo!',w/2,w<540?76:Math.max(36,size*1.5),size,'center')
+ const label=mode===1?' ring combo!':' pop combo!'
+ const top=w<540?(mode===1&&score>=duckThreshold?135:76):Math.max(36,size*1.5)
+ badge(combo.count+label,w/2,top,size,'center')
  ctx.restore()
 }
 
@@ -330,6 +337,9 @@ function clearBalloons(bonus){
   // Stagger the next wave so empty lanes fill quickly.
   o.y=deckEdge+o.m.scale.y*camera.projectionMatrix.elements[5]/(2*o.depth)+o.rate*(.2+Math.random()*1.5)
  }
+ // Overlapping clears renew the hold without counting the same time twice.
+ popDelay+=time+2.5-Math.max(time,holdUntil)
+ holdUntil=time+2.5
  celebrate(bonus.a,bonus.b,undefined,points)
  beep(360,1650,.52)
 }
