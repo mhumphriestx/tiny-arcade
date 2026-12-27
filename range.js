@@ -21,7 +21,8 @@ function span(rod,start,end){
  rod.quaternion.setFromUnitVectors(forward,delta.normalize())
 }
 function prepareRange(){
- shots=[];blast=null
+ shots=[];blast=null;bonusBurst=null
+ nextBonus=12+Math.random()*6
  rangeDeck=group()
  sling=group()
  layoutRange()
@@ -138,7 +139,8 @@ function flyShots(){
   if(age>=duration){
    scene.remove(pellet,...trail)
    shots.splice(i,1)
-   if(target){
+   if(target?.bonus)clearBalloons(target)
+   else if(target){
     if(target.black)explodeBalloon(target)
     else celebrate(target.a,target.b)
     resetBalloon(target)
@@ -174,10 +176,100 @@ function balloons(dt){
  ammo.position.set(0,pull,.135)
  ammo.visible=kick<.045
  for(const band of elastic)span(band.rod,band.tip,pouch.position)
- for(const o of objects){
+ if(time>=nextBonus)spawnBonus()
+ for(let i=objects.length-1;i>=0;i--){
+  const o=objects[i]
   o.y-=dt*o.rate
-  if(o.y<-.16&&!o.reserved)resetBalloon(o)
+  if(o.y<-.16&&!o.reserved){
+   if(o.bonus){retireBonus(o);continue}
+   resetBalloon(o)
+  }
   placeBalloon(o)
+  if(o.bonus)shineBonus(o)
  }
  flyShots()
+}
+
+// Only one bonus can be present. Its changing paint is never shared with
+// ordinary balloons, which reuse materials by color.
+const bonusPaint=new T.MeshPhongMaterial({shininess:65,specular:0xffffff})
+const bonusRing=new T.TorusGeometry(1,.035,6,48)
+const shineShape=new T.Shape()
+for(let i=0;i<8;i++){
+ const angle=i*Math.PI/4,r=i%2 ? .32:1
+ shineShape[i?'lineTo':'moveTo'](r*Math.cos(angle),r*Math.sin(angle))
+}
+shineShape.closePath()
+const shineGeo=new T.ShapeGeometry(shineShape)
+let nextBonus,bonusBurst
+function spawnBonus(){
+ const m=group()
+ m.add(new T.Mesh(sphere,bonusPaint))
+ m.children[0].scale.set(1,1,.4)
+ shape(m,balloonString,0x6257a9,0,0,0,1)
+ shape(m,knot,0xffc422,0,-1.03,0,1)
+ shape(m,bonusRing,white,0,0,0,1.03,1.03,1,true)
+ shape(m,shineGeo,0xff9900,0,0,.415,.73,.73,1,true)
+ shape(m,shineGeo,0xfffdba,0,0,.425,.6,.6,1,true)
+ const sparkles=[]
+ for(let i=0;i<8;i++)sparkles.push(shape(m,shineGeo,i%2?white:0xffd400,0,0,0,1,1,1,true))
+ const o={m,sparkles,bonus:true,phase:12,depth:10.7,x:.19+Math.random()*.62,y:.96,rate:.088}
+ objects.push(o)
+ nextBonus=Infinity
+}
+function shineBonus(o){
+ // Brighten and dim smoothly within the balloon, never flash the screen.
+ const hue=(time*.52)%1,light=.5+.5*Math.sin(time*10)
+ bonusPaint.color.setHSL(hue,1,.45)
+ bonusPaint.emissive.setHSL(hue,1,.055+light*.18)
+ const size=1+light*.07
+ o.m.scale.multiplyScalar(size)
+ o.r*=size
+ o.sparkles.forEach((spark,i)=>{
+  const angle=i*Math.PI/4+time*.87
+  const twinkle=.5+.5*Math.cos(i*2.3+time*7)
+  const orbit=1.19+twinkle*.16
+  spark.position.set(orbit*Math.cos(angle),orbit*Math.sin(angle),0)
+  spark.scale.setScalar(.065+twinkle*.14)
+ })
+}
+function retireBonus(o){
+ scene.remove(o.m)
+ objects.splice(objects.indexOf(o),1)
+ nextBonus=time+20+Math.random()*10
+}
+function clearBalloons(bonus){
+ // Take the snapshot before awarding points, since crossing 15 can add a balloon.
+ const visible=objects.filter(o=>o!==bonus&&o.m.visible&&o.b+o.r*1.18>0&&o.b-o.r*1.18<h*deckEdge)
+ const points=visible.length+1
+ bonusBurst={start:time,a:bonus.a,b:bonus.b,points}
+ retireBonus(bonus)
+ for(const o of visible){
+  // A projectile already flying toward a cleared balloon must not hit its replacement.
+  for(const shot of shots)if(shot.target===o)shot.target=null
+  for(let j=0;j<24;j++){
+   const angle=j*Math.PI/12,speed=(3+Math.random()*6)*o.r
+   particles.push({a:o.a,b:o.b,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-.28*h,
+    life:.7+Math.random()*.45,spin:Math.random()*16-8,size:clamp(o.r*.23,5,14),
+    star:j%5===0,c:['#ff3a62','#ffd22e','#16ffd5','#a968ff','#fff','#1d7bff'][j%6]})
+  }
+  resetBalloon(o)
+  // Stagger the next wave so empty lanes fill quickly.
+  o.y=deckEdge+o.m.scale.y*camera.projectionMatrix.elements[5]/(2*o.depth)+o.rate*(.2+Math.random()*1.5)
+ }
+ celebrate(bonus.a,bonus.b,undefined,points)
+ beep(490,1480,.34)
+}
+function drawBonusBurst(){
+ const {a,b,start,points}=bonusBurst,t=(time-start)/1.2
+ if(t>=1){bonusBurst=null;return}
+ ctx.save()
+ ctx.globalAlpha=clamp(1-t*2)
+ ctx.lineWidth=6
+ ctx.strokeStyle='#fff9a3'
+ ctx.beginPath();ctx.arc(a,b,Math.min(w,h)*t*2.5,0,Math.PI*2);ctx.stroke()
+ ctx.globalAlpha=clamp((1-t)*4)
+ const size=Math.min(w*.085,h*.11,76)
+ badge('+'+points,clamp(a,size*1.3,w-size*1.3),clamp(b-t*h*.15,size*1.4,h*.7),size,'center')
+ ctx.restore()
 }
