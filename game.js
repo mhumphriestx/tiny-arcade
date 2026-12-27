@@ -650,7 +650,7 @@ function celebrate(a,b,ringIndex,points=1){
  const previousScore=score
  score+=points
  if(mode===0){
-  balloonPop(points);cheer()
+  balloonPop(points);cheer();recordPop()
   if(previousScore<blackThreshold&&score>=blackThreshold)addBalloon(11,true)
  }
  else if(mode===2){performanceChange(1);coinChime();if(score===stageGoal)startFinish()}
@@ -901,6 +901,7 @@ function frame(now){
  if(mode===3)return drawFrame()
  const speed=mode?travel(dt):balloons(dt)
  renderer.render(scene,camera)
+ if(mode===0)drawCombo()
  if(mode===1)flightStick(2*x-1,1-2*y)
  if(mode===2&&race.finish?.crossed){
   ctx.fillStyle='rgba(27,12,78,'+(.64*clamp((time-race.finish.crossed)*3))+')'
@@ -929,7 +930,7 @@ function frame(now){
   raceHud(size,speed)
   if(!race.finish?.crossed)steeringWheel(2*x-1)
  }
- if(time<4&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
+ if(time<4&&(mode!==0||!combo)&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
  if(mode===0){reticle();if(blast)drawBlast();if(bonusBurst)drawBonusBurst()}
 }
 requestAnimationFrame(frame)

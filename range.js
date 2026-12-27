@@ -21,7 +21,7 @@ function span(rod,start,end){
  rod.quaternion.setFromUnitVectors(forward,delta.normalize())
 }
 function prepareRange(){
- shots=[];blast=null;bonusBurst=null
+ shots=[];blast=null;bonusBurst=null;recentPops=[];combo=null
  nextBonus=10+Math.random()*5
  rangeDeck=group()
  sling=group()
@@ -168,6 +168,63 @@ function flyShots(){
   trail.forEach((spot,j)=>position(spot,(age-.008*(j+1))/duration,.72-j*.078))
  }
 }
+// Count scoring impacts, not pellets launched or points in a super-balloon clear.
+let recentPops=[],combo=null
+function recordPop(){
+ recentPops=recentPops.filter(t=>time-t<=3)
+ recentPops.push(time)
+ const count=recentPops.length
+ if(count<3)return
+ // Simultaneous touches share one chirp and one smooth fade-in.
+ if(!combo)combo={start:time,sound:-1}
+ combo.count=count
+ combo.last=time
+ if(time-combo.sound>=.14){
+  const pitch=650+Math.min(count-3,6)*85
+  beep(pitch,pitch*2.25,.34)
+  combo.sound=time
+ }
+}
+
+function drawCombo(){
+ if(!combo)return
+ const age=time-combo.start,since=time-combo.last
+ if(since>=1.8){combo=null;return}
+ const opacity=clamp(age/.18)*clamp((1.8-since)/.85)
+ const span=Math.min(w,h),depth=span*.16
+ ctx.save()
+ // Four translucent bands leave the center and the reticle clear.
+ for(let i=0;i<4;i++){
+  const length=i%2?h:w
+  ctx.save()
+  ctx.translate(i===1||i===2?w:0,i>=2?h:0)
+  ctx.rotate(i*Math.PI/2)
+  const glow=ctx.createLinearGradient(0,0,0,depth)
+  for(let j=0;j<=6;j++){
+   const hue=(age*95+i*90+j*44)%360
+   glow.addColorStop(j/6,'hsla('+hue+',100%,76%,'+(.55*(1-j/6)**1.7)+')')
+  }
+  ctx.globalAlpha=opacity
+  ctx.fillStyle=glow
+  ctx.fillRect(0,0,length,depth)
+  for(let j=0;j<6;j++){
+   const phase=i*6+j
+   const shine=.5+.5*Math.sin(phase*5+age*5)
+   const r=span*(.005+.014*shine)
+   const a=length*(j+.5+.2*Math.sin(age*2+phase))/6
+   const b=depth*(.15+.33*((phase*.618)%1))
+   ctx.globalAlpha=opacity*shine*.9
+   oval(ctx,a,b,r*.22,r,'white')
+   oval(ctx,a,b,r,r*.22,'white')
+  }
+  ctx.restore()
+ }
+ ctx.globalAlpha=opacity
+ const size=Math.min(w*.062,h*.072,46)
+ badge(combo.count+' pop combo!',w/2,w<540?76:Math.max(36,size*1.5),size,'center')
+ ctx.restore()
+}
+
 function balloons(dt){
  kick=Math.max(0,kick-dt)
  const snap=kick/.18
