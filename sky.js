@@ -1,6 +1,16 @@
 // Sky Flyer progression. A wave is cleared only if every active target is down.
 const rocketEngine=new Audio('rocket.wav')
 rocketEngine.volume=.58
+const rocketRoar=new Audio('rocket.wav')
+rocketRoar.preservesPitch=false
+rocketRoar.playbackRate=1.32
+rocketRoar.volume=.38
+function boostFlight(){
+ sky.boostLevel=time<sky.boostUntil?2:1
+ sky.boostUntil=time+2.5
+ playRaceClip(rocketEngine)
+ if(sky.boostLevel===2)playRaceClip(rocketRoar)
+}
 const eagleCall=new Audio('eagle.wav')
 eagleCall.volume=.48
 function screechEagle(){
@@ -11,7 +21,8 @@ const flightNames=['Cloud Run','Eagle Ridge','Summit Pass']
 let sky
 const waveGoal=5
 function setupSky(stage){
- sky={stage,thrust:0,boostUntil:0,waves:0,victory:null,laser:null}
+ rocketEngine.pause();rocketRoar.pause()
+ sky={stage,thrust:0,boostLevel:0,boostUntil:0,waves:0,victory:null,laser:null}
  background(1)
  duckThreshold=stage===2?Infinity:stage?1:10
  powerThreshold=stage===2?Infinity:stage?15:25
@@ -337,9 +348,9 @@ function updatePass(ring){
 
 function flightSpeed(dt){
  if(sky.stage!==2)return 9
- const target=clamp((sky.boostUntil-time)*4)
+ const target=clamp((sky.boostUntil-time)*4)*(sky.boostLevel===2?1.5:1)
  sky.thrust+=(target-sky.thrust)*(1-Math.exp(-dt*9))
- if(sky.thrust<.002&&!target)sky.thrust=0
+ if(sky.thrust<.002&&!target)sky.thrust=sky.boostLevel=0
  const fov=55+sky.thrust*12
  if(camera.fov!==fov){
   camera.fov=fov
@@ -348,14 +359,15 @@ function flightSpeed(dt){
  return 9+sky.thrust*5.4
 }
 function drawFlightBoost(){
- const power=sky.thrust,span=Math.min(w,h)
+ const power=clamp(sky.thrust),extra=clamp((sky.thrust-1)*2),span=Math.min(w,h)
+ const hot=sky.boostLevel===2
  ctx.save()
  ctx.translate(w*.5,h*.48)
- for(let i=0;i<38;i++){
-  const a=i*2.4,t=(time*1.8+i*.618)%1
+ for(let i=0;i<(hot?58:38);i++){
+  const a=i*2.4,t=(time*(hot?2.5:1.8)+i*.618)%1
   const dx=Math.cos(a)*w,dy=Math.sin(a)*h,r=.24+.37*t*t
   ctx.globalAlpha=power*Math.sin(t*Math.PI)*.82
-  line([dx*r,dy*r,dx*(r+.11*t),dy*(r+.11*t)],i%2?'#60eaff':'white',span*.008*t)
+  line([dx*r,dy*r,dx*(r+.11*t),dy*(r+.11*t)],i%2?(hot?'#ffaf35':'#60eaff'):'white',span*.008*t)
  }
  ctx.restore()
  // Project the jet plumes from the lower wings, including the combo roll.
@@ -366,11 +378,11 @@ function drawFlightBoost(){
   const dx=w*(1+point.x)/2-a,dy=h*(1-point.y)/2-b
   ctx.save()
   ctx.translate(a,b);ctx.rotate(Math.atan2(dy,dx))
-  const length=span*.215*power*(1+.09*Math.sin(time*40+side))
+  const length=span*.215*power*(1+.65*extra)*(1+.09*Math.sin(time*40+side))
   ctx.globalAlpha=power
-  ctx.shadowColor='#00bdff';ctx.shadowBlur=span*.035
-  for(const [scale,color] of [[1,'#135bff'],[.84,'#00faff'],[.65,'#ff7217'],[.5,'#ffe137'],[.33,'white']]){
-   const r=span*.024*scale,l=length*scale
+  ctx.shadowColor=hot?'#ff5300':'#00bdff';ctx.shadowBlur=span*.035
+  for(const [scale,color] of [[1,hot?'#fd183d':'#135bff'],[.84,hot?'#ff5000':'#00faff'],[.65,hot?'#ffac16':'#ff7217'],[.5,'#ffe137'],[.33,'white']]){
+   const r=span*.024*scale*(1+.55*extra),l=length*scale
    ctx.fillStyle=color;ctx.beginPath()
    ctx.moveTo(0,-r);ctx.quadraticCurveTo(l*.38,-1.45*r,l,0)
    ctx.quadraticCurveTo(l*.38,r*1.45,0,r);ctx.quadraticCurveTo(-r,0,0,-r);ctx.fill()
@@ -379,6 +391,6 @@ function drawFlightBoost(){
  }
  ctx.save()
  ctx.globalAlpha=power
- badge('Turbo!',w/2,h*.76,span*.075,'center')
+ badge(hot?'Super Turbo!':'Turbo!',w/2,h*.76,span*.075,'center')
  ctx.restore()
 }

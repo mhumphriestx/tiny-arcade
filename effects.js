@@ -139,7 +139,7 @@ function trackItem(kind){
   }
   if(ramp)for(let i=0;i<9;i++)box(m,0xbd311c,0,.05+i*.05,2-i*.5,3.4,.1+i*.1,.51)
  }
- return {m,kind}
+ return {m,kind,bounds:kind==='obstacle'?null:new THREE.Box3().setFromObject(m)}
 }
 const obstacleSounds=['cone','ice','rock','crab','wood'].map(name=>{
  const clip=new Audio('hit-'+name+'.wav')
@@ -272,6 +272,7 @@ function spawnItem(kind,slot,lane){
  if(!item)return
  item.at=(slot+.5)*coinSpacing
  item.lane=lane
+ item.onRamp=false
  item.m.scale.setScalar(1);item.m.visible=true;item.used=false
 }
 function placeItem(level){
@@ -399,6 +400,16 @@ function boostCamera(dt,road){
  camera.rotation.x+=amount*.074
  slipstream.update(road,amount)
 }
+// Compare ground footprints in world space, including steering and road bends.
+const carBox=new THREE.Box3(),tileBox=new THREE.Box3()
+function touchesTile(item){
+ hero.updateMatrix()
+ item.m.updateMatrix()
+ carBox.copy(race.carBounds).applyMatrix4(hero.matrix)
+ tileBox.copy(item.bounds).applyMatrix4(item.m.matrix)
+ return carBox.min.x<=tileBox.max.x&&carBox.max.x>=tileBox.min.x&&
+        carBox.min.z<=tileBox.max.z&&carBox.max.z>=tileBox.min.z
+}
 function drive(dt,speed,road){
  // Allow a short coast between pads for slower drivers.
  if(time>race.boost+1.2)race.boostLevel=0
@@ -425,11 +436,18 @@ function drive(dt,speed,road){
    continue
   }
   item.m.rotation.y=-Math.atan((road(z+1)-road(z-1))/2)
-  if(item.used||jumping||Math.abs(hero.position.x-item.lane)>1.75)continue
-  if(item.kind==='ramp'&&z<=2.35&&z>=-2.35){
-   hero.position.y=(2.35-z)*.21;hero.rotation.x=.2
+  if(item.used||jumping)continue
+  if(item.kind==='obstacle'){
+   if(Math.abs(hero.position.x-item.lane)>1.75||z>1.6||z< -3.5)continue
+  }else{
+   if(!item.onRamp&&!touchesTile(item))continue
+   if(item.kind==='ramp'){
+    // Remember even a corner clipping the entry until the car reaches the lip.
+    item.onRamp=true
+    if(z<=2.35){hero.position.y=(2.35-z)*.21;hero.rotation.x=.2}
+    if(z> -2)continue
+   }
   }
-  if(z>(item.kind==='ramp'?-2:1.6)||z< -3.5)continue
   item.used=true
   race.until=time+1.05
   if(item.kind==='boost'){

@@ -108,7 +108,7 @@ function stopClips(){
  stopBoostSound()
  crowd.pause();screech.pause()
  for(const clip of obstacleSounds)clip.pause()
- quack.pause();eagleCall.pause();rocketEngine.pause();ouch.pause()
+ quack.pause();eagleCall.pause();rocketEngine.pause();rocketRoar.pause();ouch.pause()
  lastCheer?.pause()
  nextCheer=0
 }
@@ -678,6 +678,7 @@ function car(){
    box(body,0xffb394,s*x,y,2.034,width,.028,.014,true).rotation.z=angle*s
   }
  }
+ race.carBounds=new T.Box3().setFromObject(hero)
 }
 function init(stage=0){
  combo=null
@@ -960,7 +961,7 @@ function travel(dt){
   const turbo=fly&&o.blue?.visible&&Math.hypot(a-o.blue.position.x,b-o.blue.position.y)<2.52
   if(turbo||(fly?Math.hypot(a-tx,b-ty)<2.52:Math.abs(a-tx)<1.9)){
    if(o.blue)o.blue.visible=false
-   if(turbo){sky.boostUntil=time+2.5;playRaceClip(rocketEngine)}
+   if(turbo)boostFlight()
    o.m.visible=false;celebrate(w*.5,h*.56,o.i)
    if(!fly&&race.finish)break
   }
