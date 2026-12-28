@@ -1,12 +1,19 @@
 // Sky Flyer progression. A wave is cleared only if every active target is down.
+const eagleCall=new Audio('eagle.wav')
+eagleCall.volume=.48
+function screechEagle(){
+ if(!eagleCall.paused&&eagleCall.currentTime<.35)return
+ playRaceClip(eagleCall)
+}
+const flightNames=['Cloud Run','Eagle Ridge','Summit Pass']
 let sky
 const waveGoal=5
 function setupSky(stage){
  sky={stage,waves:0,victory:null,laser:null}
  background(1)
- duckThreshold=stage?1:10
- powerThreshold=stage?15:25
- if(stage){
+ duckThreshold=stage===2?Infinity:stage?1:10
+ powerThreshold=stage===2?Infinity:stage?15:25
+ if(stage===1){
   const bolt=group()
   ball(bolt,0xff166e,0,0,0,.17,.17,1.12,true)
   ball(bolt,0xffed7e,0,0,.13,.11,.11,1.18,true)
@@ -20,8 +27,10 @@ function checkWave(){
  if(!flock.members.slice(0,flock.count).every(member=>member.down))return
  flock.cleared=true
  sky.waves++
- if(sky.stage||sky.waves<waveGoal)return
- sky.victory={start:time,next:time,burst:0}
+ if(sky.stage===2||sky.waves<waveGoal)return
+ sky.victory={start:time,next:time,burst:0,from:hero.position.clone(),view:camera.position.clone()}
+ if(sky.laser)sky.laser.bolt.visible=false
+ rainbowTrails.reset()
  combo=null;ringStreak=0;damage=0
  firing=false;burst=0
  for(const ring of objects)ring.m.visible=false
@@ -30,17 +39,23 @@ function checkWave(){
 }
 function updateVictory(dt){
  const v=sky.victory,t=time-v.start
- if(t>=4.5){
+ if(t>=6){
   crowd.pause()
-  init(1)
+  init(sky.stage+1)
   return
  }
  updateFalls(dt)
  exhaust(dt)
- hero.position.multiplyScalar(Math.exp(-dt*3))
- hero.rotation.set(0,0,.14*Math.sin(t*3))
- prop.rotation.z+=dt*27
- camera.position.set(hero.position.x*.79,hero.position.y*.78+1.25,7*Math.max(1,.77*h/w))
+ // The plane follows two vertical circles, viewed from a three-quarter angle.
+ const enter=smoothStep(t/.8),exit=smoothStep((t-5.2)/.8)
+ const angle=4*Math.PI*clamp((t-.8)/4.4)
+ const radius=2.18,forward=radius*Math.sin(angle),yaw=-1.04
+ hero.position.set(-Math.sin(yaw)*forward,-radius*Math.cos(angle),-Math.cos(yaw)*forward)
+ hero.position.lerp(v.from,1-enter)
+ hero.rotation.set(angle,yaw*enter*(1-exit),0,'YXZ')
+ prop.rotation.z+=dt*32
+ camera.position.set(0,.3,10.6*Math.max(1,.82*h/w)).lerp(v.view,1-enter)
+ if(t>5.4)return
  if(time<v.next)return
  v.next=time+.38
  const n=v.burst++
@@ -55,16 +70,16 @@ function updateVictory(dt){
 }
 function skyHud(size){
  if(sky.victory){
-  badge('Stage 1 clear!',w/2,h*.26,Math.min(w*.098,h*.13),'center')
-  badge('Next up: Eagle Ridge',w/2,h*.74,Math.min(w*.065,h*.075),'center')
+  badge('Stage '+(sky.stage+1)+' clear!',w/2,h*.15,Math.min(w*.098,h*.13),'center')
+  badge('Next up: '+flightNames[sky.stage+1],w/2,h*.88,Math.min(w*.065,h*.075),'center')
   return
  }
- if(score>=duckThreshold)flightHud(size)
+ if(sky.stage===2||score>=duckThreshold)flightHud(size)
  if(sky.stage&&time<3.5){
-  badge('Stage 2  \u2022  Eagle Ridge',w/2,h*.18,Math.min(w*.07,h*.08),'center')
+  badge('Stage '+(sky.stage+1)+'  \u2022  '+flightNames[sky.stage],w/2,h*.18,Math.min(w*.07,h*.08),'center')
  }
  if(armed){
-  const label=sky.stage?'Eagle waves  '+sky.waves:'Waves  '+sky.waves+' / '+waveGoal
+  const label='Waves  '+sky.waves+' / '+waveGoal
   badge(label,20,h-32,size*.8)
   if(sky.stage&&time-armedAt<5)badge('Dodge the lasers!',w/2,h*.24,size,'center')
  }
@@ -160,4 +175,69 @@ function drawRidge(c,w,h){
   face('#ffefe5',[x-d*.32,cap],[x,y],[x+d*.32,cap],[x+.018,cap-.032],[x,cap+.016],[x-.016,cap-.036])
  }
  c.restore()
+}
+
+function smoothStep(value){
+ const n=clamp(value)
+ return n*n*(3-2*n)
+}
+function cloudTransition(){
+ const fade=sky.victory?smoothStep((time-sky.victory.start-5.24)/.76)
+  :sky.stage?1-smoothStep(time/.74):0
+ if(!fade)return
+ ctx.save()
+ ctx.fillStyle='#eefcff'
+ ctx.globalAlpha=fade*.65
+ ctx.fillRect(0,0,w,h)
+ ctx.globalAlpha=1
+ for(const side of [-1,1])for(let i=0;i<=9;i++){
+  const r=h*(.18+.045*Math.cos(i*4))
+  const edge=fade*(w*.53+r)-r
+  oval(ctx,side<0?edge:w-edge,h*i/9,r,r,'#eefcff')
+  ctx.fillRect(side<0?0:w-edge,h*(i-1)/9,Math.max(0,edge),h*2/9)
+ }
+ ctx.restore()
+}
+
+// Each pass travels with its ring. The tapered peaks use the same slope
+// for the snow, rock faces and flight clearance calculation.
+const peakShape=new T.ConeGeometry(1,1,9)
+function mountain(){
+ const m=group()
+ shape(m,peakShape,0x435286,0,-8,0,9.6,16,9.6)
+ shape(m,peakShape,0xe8fbff,0,-1.67,0,2.04,3.4,2.04)
+ for(let i=0;i<5;i++){
+  const a=i*Math.PI*2/5
+  shape(m,peakShape,i%2?0x5265a0:0x6882ad,Math.sin(a)*3.4,-10,Math.cos(a)*3.4,4.8,13,4.8)
+ }
+ return m
+}
+function placePass(ring){
+ if(!ring.peaks)ring.peaks=[mountain(),mountain(),mountain()]
+ const i=ring.i,climb=i%3===2
+ ring.tx=i===0?0:climb?between(-1.3,1.3):(i%3===1?1:-1)*between(2.7,4.1)
+ ring.ty=climb?between(2,2.95):i?between(-1.6,.75):0
+ ring.struck=false
+ for(let j=0;j<2;j++){
+  const side=j?1:-1
+  ring.peaks[j].position.set(ring.tx+side*5.5,ring.ty+between(2.6,4),0)
+ }
+ ring.peaks[2].visible=climb
+ ring.peaks[2].position.set(ring.tx,ring.ty-3.25,0)
+}
+function updatePass(ring){
+ const p=hero.position
+ for(const peak of ring.peaks){
+  if(!peak.visible)continue
+  peak.position.z=-ring.z
+  if(!ring.m.visible||ring.struck||ring.z<-.6)continue
+  const below=peak.position.y-p.y
+  if(below<-.36)continue
+  const radius=Math.max(0,below)*.6
+  if(Math.hypot(Math.max(0,Math.abs(p.x-peak.position.x)-.94),ring.z)>radius+.18)continue
+  ring.struck=true
+  impact=time
+  damage=Math.min(repairs,damage+1)
+  crash()
+ }
 }

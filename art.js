@@ -131,7 +131,7 @@ function background(mode){
  if(mode===3)return showPaper(c)
  if(mode===2)return stageSky(c,w,h,race?.stage||0)
  const g=c.createLinearGradient(0,0,0,h*.8)
- const ridge=mode===1&&sky?.stage
+ const ridge=mode===1&&sky?.stage===1
  g.addColorStop(0,ridge?'#534dc9':'#209ff9')
  g.addColorStop(.56,ridge?'#f9a3ac':'#6edfff')
  g.addColorStop(1,ridge?'#ffe0a8':'#f1ffff')

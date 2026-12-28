@@ -108,7 +108,7 @@ function stopClips(){
  stopBoostSound()
  crowd.pause();screech.pause()
  for(const clip of obstacleSounds)clip.pause()
- quack.pause();ouch.pause()
+ quack.pause();eagleCall.pause();ouch.pause()
  lastCheer?.pause()
  nextCheer=0
 }
@@ -342,7 +342,7 @@ function updateGun(dt){
    const gap=shot.position.distanceTo(end)
    if(gap<dt*70+.55){
     shot.visible=false;enemy.down=true;enemy.body.visible=false;hits++
-    if(sky.stage){vibrateHit(25);beep(1300,310,.26)}
+    if(sky.stage){vibrateHit(25);screechEagle()}
     else spiralDown(enemy)
     checkWave()
     camera.updateMatrixWorld()
@@ -367,6 +367,7 @@ function spread(limit){
 }
 // Pick a target only when a ring enters the course. Keep the opening ring centered.
 function placeRing(ring){
+ if(sky.stage===2){placePass(ring);return}
  if(!ring.i){ring.tx=ring.ty=0;return}
  const prev=objects.find(o=>o.i===ring.i-1)
  for(let attempt=0;attempt<30;attempt++){
@@ -430,13 +431,13 @@ function makeRainbowTrails(){
   mesh.visible=false
  }
  function update(){
-  if(ringStreak<5){reset();return}
+  if(!sky.victory&&ringStreak<5){reset();return}
   hero.updateMatrixWorld()
   const tips=[-1,1].map(side=>new T.Vector3(side*2.8,.88,-.36).applyMatrix4(hero.matrixWorld))
   // Tilt the stripe cross-section toward the radius of the loop while
   // rolling, then ease it back to vertical for straight flight.
   const phase=clamp((time-rollStart)/rollDuration)
-  const twist=rollDirection*Math.PI*(1-Math.cos(Math.PI*phase)-.5*Math.sin(Math.PI*phase))
+  const twist=sky.victory?hero.rotation.x:rollDirection*Math.PI*(1-Math.cos(Math.PI*phase)-.5*Math.sin(Math.PI*phase))
   history.unshift({tips,at:time,nx:-Math.sin(twist),ny:Math.cos(twist)})
   while(history.length>capacity||time-history[history.length-1].at>.54)history.pop()
   let k=0
@@ -444,9 +445,9 @@ function makeRainbowTrails(){
    const t=(time-sample.at)/.54
    for(let side=0;side<2;side++){
     const tip=sample.tips[side],head=tips[side]
-    const x=tip.x+(head.x-tip.x)*t*.55+(side?1:-1)*t*t*.65
-    const y=tip.y-.42*t*t+.055*t*Math.sin(sample.at*11)
-    const z=tip.z+t*4.86
+    const x=sky.victory?tip.x:tip.x+(head.x-tip.x)*t*.55+(side?1:-1)*t*t*.65
+    const y=sky.victory?tip.y:tip.y-.42*t*t+.055*t*Math.sin(sample.at*11)
+    const z=sky.victory?tip.z:tip.z+t*4.86
     for(let band=0;band<colors.length;band++){
      const c=colors[band]
      for(let edge=0;edge<2;edge++){
@@ -480,7 +481,7 @@ function prepareFlight(stage){
  }
  for(const shot of rounds){shot.visible=false;shot.target=null;scene.add(shot)}
  damage=0;impact=repaired=-10
- flock={members:Array.from({length:repairs},()=>stage?makeEagle(false):makeDuck()),nextPuff:0}
+ flock={members:stage===2?[]:Array.from({length:repairs},()=>stage?makeEagle(false):makeDuck()),nextPuff:0}
  // Reuse the same translucent puffs across flights.
  if(!smoke.length)for(let i=0;i<20;i++){
   const material=new T.MeshBasicMaterial({color:i%2?0x46516a:0x788196,transparent:true,depthWrite:false})
@@ -554,6 +555,7 @@ function flyFlock(){
    // Scatter the entire flock so one encounter only counts as one hit.
    flock.hit=true;impact=time
    damage=Math.min(damage+1,repairs)
+   if(sky.stage===1)screechEagle()
    crash()
   }
  }
@@ -880,7 +882,8 @@ function travel(dt){
  camera.rotation.x=fly?-.035:-.19
  hero.rotation.y=-clamp(dx*.18,-.35,.35)
  if(fly){
-  flyFlock();exhaust(dt)
+  if(sky.stage!==2)flyFlock()
+  exhaust(dt)
   if(armed){updateGun(dt);updateFalls(dt);if(sky.stage)updateLaser(dt)}
   else if(score===powerThreshold)halos.forEach(({material},i)=>material.opacity=(.2+.11*Math.sin(time*6))*(i+1))
   hero.rotation.z=-clamp(dx*.44,-.7,.7);hero.rotation.x=clamp(dy*.2,-.34,.34)
@@ -933,8 +936,9 @@ function travel(dt){
    if(fly)placeRing(o)
   }
   const orbit=time*1.18+o.i*2.4
-  const tx=fly?o.tx+(sky.stage?1.15*Math.cos(orbit):0):road(o.z)+coinLane(o.i)
-  const ty=fly?o.ty+(sky.stage?1.15*Math.sin(orbit):0):1
+  if(fly&&sky.stage===2)updatePass(o)
+  const tx=fly?o.tx+(sky.stage===1?1.15*Math.cos(orbit):0):road(o.z)+coinLane(o.i)
+  const ty=fly?o.ty+(sky.stage===1?1.15*Math.sin(orbit):0):1
   o.m.position.set(tx,ty,-o.z)
   if(!fly)o.m.rotation.y=time*3
   if(!fly&&o.m.visible&&o.z<=-1.1){
@@ -964,6 +968,10 @@ function flightHud(size){
   ctx.translate(32,0)
  }
  ctx.restore()
+ if(sky.stage===2){
+  if(time-impact<.8||time-repaired<1.3)badge(time-impact<.8?'Bump!':'All fixed!',w/2,h*.74,size,'center')
+  return
+ }
  if(armed)badge('Hits  '+hits,24,45+size*2.7,size*.8)
  if(score===powerThreshold||armed&&time-armedAt<5){
   badge(armed?(touchPlay?'Power up! Auto-fire!':'Power up! Click or hold to fire!'):'Fly through a glowing ring!',w/2,h*.745,Math.min(size*1.1,w/18),'center')
@@ -1009,10 +1017,10 @@ function frame(now){
  drawCombo(dt)
  if(mode===1){
   if(sky.victory){
-   ctx.fillStyle='rgba(53,24,117,.34)'
+   ctx.fillStyle='rgba(53,24,117,'+.38*clamp((time-sky.victory.start)*2)+')'
    ctx.fillRect(0,0,w,h)
   }else if(sky.laser?.bolt.visible)drawLaser()
-  flightStick(2*x-1,1-2*y)
+  if(!sky.victory)flightStick(2*x-1,1-2*y)
  }
  if(mode===2&&race.finish?.crossed){
   ctx.fillStyle='rgba(27,12,78,'+(.64*clamp((time-race.finish.crossed)*3))+')'
@@ -1042,6 +1050,7 @@ function frame(now){
   if(!race.finish?.crossed)steeringWheel(2*x-1)
  }
  if(time<4&&!combo&&!(mode===1&&sky.stage)&&(mode!==2||(!race.stage&&!race.finish))){ctx.globalAlpha=clamp(4-time);badge(gameHint(),w/2,h*.16,Math.min(w/26,h/19,38),'center');ctx.globalAlpha=1}
+ if(mode===1)cloudTransition()
  if(mode===0){reticle();if(blast)drawBlast();if(bonusBurst)drawBonusBurst()}
 }
 requestAnimationFrame(frame)
