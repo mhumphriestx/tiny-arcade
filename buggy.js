@@ -95,14 +95,20 @@ function buildDesert(){
   world.add(patch)
   patches.push(patch)
  }
- const horizon=group(world)
+ // A separate sky layer follows the camera, including during jumps.
+ const horizon=new T.Scene(),skyCamera=new T.PerspectiveCamera()
+ horizon.fog=new T.Fog(0xffe2bf,40,163)
+ horizon.add(new T.HemisphereLight(0xffffff,0xd8e2ff,1.85))
+ const light=new T.DirectionalLight(0xfff9df,2.05)
+ light.position.set(-6,9,5)
+ horizon.add(light,light.target)
+ const mesa=new T.CylinderGeometry(.73,1,1,7)
  for(let i=0;i<25;i++){
-  const a=i*2.4,r=129+14*Math.cos(i*17),top=15+8*Math.sin(i*12.3)
+  const a=i*2.4,r=129+14*Math.cos(i*17),top=13+7*Math.sin(i*12.3)
   const rock=group(horizon)
   rock.position.set(Math.cos(a)*r,0,Math.sin(a)*r)
   rock.rotation.y=a
-  const mesa=new T.CylinderGeometry(.73,1,1,7)
-  shape(rock,mesa,0xaa4038,0,top*.34,0,16,top*.78,15)
+  shape(rock,mesa,0xaa4038,0,top*.34-13,0,16,top*.78+26,15)
   shape(rock,mesa,0xdf5e32,0,top*.79,0,11,top*.48,10)
   shape(rock,mesa,0xffa44c,0,top,0,10,1.6,9)
  }
@@ -146,7 +152,7 @@ function buildDesert(){
  shape(body,tread,orange,0,1.32,1.93,.08,.32,.32).rotation.y=Math.PI/2
  shape(body,tread,navy,0,1.32,1.99,.09,.155,.155).rotation.y=Math.PI/2
  const pole=group(body)
- pole.position.set(-.89,1.3,1.37)
+ pole.position.set(0,1.3,1.56)
  box(pole,navy,0,1.47,0,.046,2.94,.046)
  ball(pole,gold,0,2.98,0,.08)
  const flag=new T.PlaneGeometry(1,1,12,2)
@@ -154,7 +160,7 @@ function buildDesert(){
  pole.add(fabric);fabric.frustumCulled=false
  const shadow=ball(world,0x9c512c,0,0,0,1.58,.04,2,true)
  const dust=Array.from({length:34},()=>({m:shape(world,new T.IcosahedronGeometry(1),0xffde9a,0,0,0,1,1,1,true)}))
- return {world,patches,horizon,car,body,tires,pole,flag,shadow,dust}
+ return {world,patches,horizon,skyCamera,car,body,tires,pole,flag,shadow,dust}
 }
 
 function startBuggy(){
@@ -164,7 +170,7 @@ function startBuggy(){
  for(const p of desert.dust)p.m.visible=false
  hero=desert.car
  buggy={a:0,b:78,height:0,speed:19,heading:0,turn:0,vy:0,pitch:0,bank:0,air:0,
-  camHeight:0,spray:0,cursor:0,bounce:0,lastX:.5,idle:0,elapsed:0}
+  camHeight:0,spray:0,cursor:0,bounce:0,lastX:.5,idle:0,elapsed:0,flagTurn:0}
 }
 function moveBuggy(dt){
  const v=buggy
@@ -194,18 +200,24 @@ function moveBuggy(dt){
  v.bank+=((v.air?0:Math.atan(bank))-v.bank)*smooth
  v.bounce=Math.max(0,v.bounce-dt)
 }
-function waveBuggyFlag(v){
+function waveBuggyFlag(v,dt){
  const {flag,pole}=desert
  const wind=v.speed/35
- pole.rotation.z=v.turn*.33+Math.sin(time*7)*.027
- pole.rotation.x=wind*.3-v.pitch*.12
+ // The mast reacts first, then the free end swings out of the turn.
+ v.flagTurn+=(v.turn-v.flagTurn)*(1-Math.exp(-dt*10))
+ pole.rotation.z=v.turn*.34+Math.sin(time*7)*.035
+ pole.rotation.x=wind*.35-v.pitch*.12
+ const turn=v.flagTurn,reach=1.25+wind*.85
+ const sway=(1-Math.abs(turn))*(.57*Math.sin(time*3.7)+.24*Math.sin(time*6.2))
  const pos=flag.attributes.position
  for(let i=0;i<pos.count;i++){
   const t=i%13/12,row=Math.floor(i/13)
   const flutter=Math.sin(t*9-time*(8+wind*19))
-  pos.setXYZ(i,-t*(.65+wind*.98)+t*.08*flutter,
-   2.62+(.5-row*.5)*.65*(1-t)-t*(1-wind)*.62+.11*t*flutter,
-   t*(wind*.72+.29*Math.cos(t*8-time*14)))
+  const angle=sway-1.37*turn+.095*flutter
+  const length=t*reach
+  pos.setXYZ(i,length*Math.sin(angle),
+   2.57+(.5-row*.5)*.76*(1-t)-t*(1-wind)*.82+.09*t*flutter+length*.42*turn*turn,
+   length*Math.cos(angle))
  }
  pos.needsUpdate=true
 }
@@ -236,7 +248,7 @@ function buggyDust(dt,v){
 }
 function driveBuggy(dt){
  steerByTilt(dt)
- const v=buggy,{car,horizon,tires,body,shadow}=desert
+ const v=buggy,{car,tires,body,shadow}=desert
  // Let the wheel return after a mouse sweep, or when touch steering is released.
  if(!touchPlay){
   v.idle=x===v.lastX?v.idle+dt:0
@@ -253,7 +265,6 @@ function driveBuggy(dt){
   v.elapsed-=1/120
  }
  const drift=v.turn*Math.abs(v.turn),wind=v.speed/35
- horizon.position.set(v.a,0,v.b)
  car.position.set(v.a,v.height+.05,v.b)
  car.rotation.set(v.pitch,-v.heading-.33*drift,v.bank,'YXZ')
  body.rotation.z=v.turn*.18
@@ -262,7 +273,7 @@ function driveBuggy(dt){
   axle.rotation.y=z<0?-.51*v.turn:0
   tire.rotation.x-=dt*v.speed/.6
  }
- waveBuggyFlag(v)
+ waveBuggyFlag(v,dt)
  const ground=sandHeight(v.a,v.b),altitude=v.height-ground
  shadow.position.set(v.a,ground+.08,v.b)
  shadow.rotation.set(Math.atan((sandHeight(v.a,v.b+1)-sandHeight(v.a,v.b-1))*.5),0,
@@ -290,11 +301,22 @@ function driveBuggy(dt){
   motor.shaft.frequency.setTargetAtTime(23+wind*52+(v.air?11:0)+Math.sin(time*14)*.7,audio.currentTime,.06)
   motor.level.gain.setTargetAtTime(.037+.029*wind,audio.currentTime,.09)
  }
+ drawDesertSky()
+ // Keep the sky color, but let every terrain pixel cover the mountains.
+ renderer.autoClear=false
+ renderer.clearDepth()
  renderer.render(scene,camera)
+ renderer.autoClear=true
  steeringWheel(v.turn)
  if(time<4){
   ctx.globalAlpha=clamp(4-time)
   badge(gameHint(),w/2,h*.14,Math.min(w/26,h/17,36),'center')
   ctx.globalAlpha=1
  }
+}
+function drawDesertSky(){
+ const {skyCamera,horizon}=desert
+ skyCamera.quaternion.copy(camera.quaternion)
+ skyCamera.projectionMatrix.copy(camera.projectionMatrix)
+ renderer.render(horizon,skyCamera)
 }
