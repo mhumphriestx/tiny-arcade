@@ -9,7 +9,7 @@ const flightNames=['Cloud Run','Eagle Ridge','Summit Pass']
 let sky
 const waveGoal=5
 function setupSky(stage){
- sky={stage,waves:0,victory:null,laser:null}
+ sky={stage,thrust:0,boostUntil:0,waves:0,victory:null,laser:null}
  background(1)
  duckThreshold=stage===2?Infinity:stage?1:10
  powerThreshold=stage===2?Infinity:stage?15:25
@@ -199,33 +199,105 @@ function cloudTransition(){
  ctx.restore()
 }
 
-// Each pass travels with its ring. The tapered peaks use the same slope
-// for the snow, rock faces and flight clearance calculation.
-const peakShape=new T.ConeGeometry(1,1,9)
+// Reuse faceted ridges, each with a different outline and broken snow line.
+function ridgeMesh(seed){
+ const positions=[],colors=[]
+ const faces=9+seed%4,slope=.51+.045*(seed%4)
+ const rock=[0x435786,0x71559d,0x2b7584,0x5364a3,0x755979,0x365c79][seed]
+ const layers=[[],[],[],[]]
+ for(let i=0;i<faces;i++){
+  const a=i*2*Math.PI/faces
+  const ridge=.86+.14*Math.cos(i*7.3+seed)
+  const snow=1.8+seed*.23+.85*(1+Math.sin(i*4.2+seed))
+  for(const [j,depth] of [0,snow,6+Math.sin(i+seed),18].entries()){
+   const r=depth*slope*ridge
+   layers[j].push([r*Math.cos(a)+depth*.085*Math.sin(seed*3),-depth,r*Math.sin(a)])
+  }
+ }
+ function triangle(a,b,c,color,light){
+  const shade=new T.Color(color).multiplyScalar(light)
+  for(const v of [a,b,c]){positions.push(...v);colors.push(shade.r,shade.g,shade.b)}
+ }
+ for(let i=0;i<faces;i++)for(let j=0;j<3;j++){
+  const k=(i+1)%faces,top=layers[j],base=layers[j+1]
+  const light=.94+.37*Math.cos(i*2*Math.PI/faces+1.2)
+  const paint=j?rock:0xf0fcff
+  triangle(top[i],base[i],base[k],paint,light)
+  if(j)triangle(top[i],base[k],top[k],paint,light*1.22)
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ return {geo,slope}
+}
+const ridges=Array.from({length:6},(_,i)=>ridgeMesh(i))
+const ridgePaint=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
 function mountain(){
  const m=group()
- shape(m,peakShape,0x435286,0,-8,0,9.6,16,9.6)
- shape(m,peakShape,0xe8fbff,0,-1.67,0,2.04,3.4,2.04)
- for(let i=0;i<5;i++){
-  const a=i*Math.PI*2/5
-  shape(m,peakShape,i%2?0x5265a0:0x6882ad,Math.sin(a)*3.4,-10,Math.cos(a)*3.4,4.8,13,4.8)
+ m.face=new T.Mesh(ridges[0].geo,ridgePaint)
+ m.spur=new T.Mesh(ridges[0].geo,ridgePaint)
+ m.add(m.face,m.spur)
+ return m
+}
+function makeBoostRing(){
+ const m=group()
+ shape(m,hoop,0x1348ed,0,0,0,2.55,2.55,2.55,true)
+ shape(m,hoop,0x30eaff,0,0,.16,2.44,2.44,1.7,true)
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6
+  ball(m,white,2.55*Math.sin(a),2.55*Math.cos(a),.09,.13)
+ }
+ for(const y of [-.37,.37])for(const side of [-1,1]){
+  box(m,0x0561f5,side*.4,y,0,1.11,.35,.15,true).rotation.z=-side*.59
+  box(m,0x88ffff,side*.4,y,.1,1,.15,.08,true).rotation.z=-side*.59
  }
  return m
 }
 function placePass(ring){
- if(!ring.peaks)ring.peaks=[mountain(),mountain(),mountain()]
+ if(!ring.peaks){
+  ring.peaks=[mountain(),mountain(),mountain()]
+  ring.blue=makeBoostRing()
+ }
+ ring.blue.visible=false
+ ring.paired=false
+ for(const [j,peak] of ring.peaks.entries()){
+  const ridge=ridges[(ring.i*5+j*2+Math.floor(ring.i/6))%ridges.length]
+  peak.face.geometry=ridge.geo
+  peak.slope=ridge.slope
+  // Side spires sit outside the flight corridor.
+  const pattern=(ring.i+j*2)%4
+  peak.spur.visible=j<2&&pattern!==0
+  peak.spur.geometry=ridge.geo
+  peak.spur.scale.set(.68,pattern===1?.78:1,.77)
+  peak.spur.position.set((j?1:-1)*(1.9+pattern*.63),[0,-1.6,.82,-.6][pattern],-1.4)
+ }
  const i=ring.i,climb=i%3===2
  ring.tx=i===0?0:climb?between(-1.3,1.3):(i%3===1?1:-1)*between(2.7,4.1)
  ring.ty=climb?between(2,2.95):i?between(-1.6,.75):0
  ring.struck=false
  for(let j=0;j<2;j++){
   const side=j?1:-1
-  ring.peaks[j].position.set(ring.tx+side*5.5,ring.ty+between(2.6,4),0)
+  ring.peaks[j].position.set(ring.tx+side*5.7,ring.ty+between(2.4,4.7),0)
  }
  ring.peaks[2].visible=climb
  ring.peaks[2].position.set(ring.tx,ring.ty-3.25,0)
 }
 function updatePass(ring){
+ // Unlock the very next pass, including rings already in the approach.
+ if(score>=5&&ring.z>0&&ring.m.visible&&!ring.paired){
+  ring.paired=true
+  ring.pairStart=time
+  const side=ring.tx>0?-1:1
+  ring.blue.position.set(ring.tx+side*5.65,ring.ty,-ring.z)
+  ring.blue.visible=true
+ }
+ if(ring.paired){
+  const grow=smoothStep((time-ring.pairStart)/.45)
+  ring.blue.position.z=-ring.z
+  ring.blue.scale.setScalar(grow)
+  const side=ring.tx>0?-1:1
+  ring.peaks[side===1?1:0].position.x=ring.tx+side*(5.7+5.65*grow)
+ }
  const p=hero.position
  for(const peak of ring.peaks){
   if(!peak.visible)continue
@@ -233,11 +305,59 @@ function updatePass(ring){
   if(!ring.m.visible||ring.struck||ring.z<-.6)continue
   const below=peak.position.y-p.y
   if(below<-.36)continue
-  const radius=Math.max(0,below)*.6
+  const radius=Math.max(0,below)*peak.slope
   if(Math.hypot(Math.max(0,Math.abs(p.x-peak.position.x)-.94),ring.z)>radius+.18)continue
   ring.struck=true
   impact=time
   damage=Math.min(repairs,damage+1)
   crash()
  }
+}
+
+function flightSpeed(dt){
+ if(sky.stage!==2)return 9
+ const target=clamp((sky.boostUntil-time)*4)
+ sky.thrust+=(target-sky.thrust)*(1-Math.exp(-dt*9))
+ if(sky.thrust<.002&&!target)sky.thrust=0
+ const fov=55+sky.thrust*12
+ if(camera.fov!==fov){
+  camera.fov=fov
+  camera.updateProjectionMatrix()
+ }
+ return 9+sky.thrust*5.4
+}
+function drawFlightBoost(){
+ const power=sky.thrust,span=Math.min(w,h)
+ ctx.save()
+ ctx.translate(w*.5,h*.48)
+ for(let i=0;i<38;i++){
+  const a=i*2.4,t=(time*1.8+i*.618)%1
+  const dx=Math.cos(a)*w,dy=Math.sin(a)*h,r=.24+.37*t*t
+  ctx.globalAlpha=power*Math.sin(t*Math.PI)*.82
+  line([dx*r,dy*r,dx*(r+.11*t),dy*(r+.11*t)],i%2?'#60eaff':'white',span*.008*t)
+ }
+ ctx.restore()
+ // Project the jet plumes from the lower wings, including the combo roll.
+ for(const side of [-1,1]){
+  const point=new T.Vector3(side*1.35,-.23,.06).applyMatrix4(hero.matrixWorld).project(camera)
+  const a=w*(1+point.x)/2,b=h*(1-point.y)/2
+  point.set(side*1.35,-.23,3.2).applyMatrix4(hero.matrixWorld).project(camera)
+  const dx=w*(1+point.x)/2-a,dy=h*(1-point.y)/2-b
+  ctx.save()
+  ctx.translate(a,b);ctx.rotate(Math.atan2(dy,dx))
+  const length=span*.215*power*(1+.09*Math.sin(time*40+side))
+  ctx.globalAlpha=power
+  ctx.shadowColor='#00bdff';ctx.shadowBlur=span*.035
+  for(const [scale,color] of [[1,'#135bff'],[.84,'#00faff'],[.65,'#ff7217'],[.5,'#ffe137'],[.33,'white']]){
+   const r=span*.024*scale,l=length*scale
+   ctx.fillStyle=color;ctx.beginPath()
+   ctx.moveTo(0,-r);ctx.quadraticCurveTo(l*.38,-1.45*r,l,0)
+   ctx.quadraticCurveTo(l*.38,r*1.45,0,r);ctx.quadraticCurveTo(-r,0,0,-r);ctx.fill()
+  }
+  ctx.restore()
+ }
+ ctx.save()
+ ctx.globalAlpha=power
+ badge('Turbo!',w/2,h*.76,span*.075,'center')
+ ctx.restore()
 }

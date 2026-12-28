@@ -194,7 +194,18 @@ function startPlaying(){
 }
 document.addEventListener('pointerlockerror',()=>{if(mode>=0&&!playing)pause(true)})
 window.addEventListener('blur',()=>pauseGame())
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing)pauseGame()})
+document.addEventListener('keydown',e=>{
+ if(!playing)return
+ if(e.key==='Escape'){pauseGame();return}
+ if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||!/^\d$/.test(e.key))return
+ const count=mode===1?flightNames.length:mode===2?stages.length:0
+ const stage=Number(e.key)-1
+ if(stage<0||stage>=count)return
+ e.preventDefault()
+ stopClips();clearTouch()
+ $('bg').style.transform=''
+ init(stage)
+})
 $('resume').onclick=lock
 $('back').onclick=()=>{
  stopClips()
@@ -871,7 +882,7 @@ function travel(dt){
   return 9
  }
  if(!fly&&race.finish)updateFinish()
- const speed=fly?9:roadSpeed()
+ const speed=fly?flightSpeed(dt):roadSpeed()
  distance+=dt*speed
  const px=(x-.5)*(fly?12:8.8),py=fly?(.5-y)*7:0
  const dx=px-hero.position.x,dy=py-hero.position.y
@@ -889,7 +900,7 @@ function travel(dt){
   hero.rotation.z=-clamp(dx*.44,-.7,.7);hero.rotation.x=clamp(dy*.2,-.34,.34)
   hero.rotation.z+=.22*Math.sin((time-impact)*33)*clamp(1-(time-impact)*2)
   const sputter=damage/repairs*(.5+.5*Math.sin(time*32+1.8*Math.sin(time*9)))
-  const shaftHz=26+Math.sin(time*4)*.32+clamp(dy*1.8,-3,4)+Math.abs(hero.rotation.z)*2-10*sputter
+  const shaftHz=26+sky.thrust*14+Math.sin(time*4)*.32+clamp(dy*1.8,-3,4)+Math.abs(hero.rotation.z)*2-10*sputter
   // Layer a full eased roll over the steering bank, leaving the camera,
   // engine pitch and collision center independent of the flourish.
   const roll=(time-rollStart)/rollDuration
@@ -945,7 +956,11 @@ function travel(dt){
    o.m.visible=false;performanceChange(-.45)
    race.coinStreak=0;combo=null
   }
-  if(o.m.visible&&Math.abs(o.z)<(fly ? .78 : 1.1)&&(fly?Math.hypot(a-tx,b-ty)<2.52:Math.abs(a-tx)<1.9)){
+  if(!o.m.visible||Math.abs(o.z)>=(fly ? .78 : 1.1))continue
+  const turbo=fly&&o.blue?.visible&&Math.hypot(a-o.blue.position.x,b-o.ty)<2.52
+  if(turbo||(fly?Math.hypot(a-tx,b-ty)<2.52:Math.abs(a-tx)<1.9)){
+   if(o.blue)o.blue.visible=false
+   if(turbo){sky.boostUntil=time+2.5;boostSound()}
    o.m.visible=false;celebrate(w*.5,h*.56,o.i)
    if(!fly&&race.finish)break
   }
@@ -1020,6 +1035,7 @@ function frame(now){
    ctx.fillStyle='rgba(53,24,117,'+.38*clamp((time-sky.victory.start)*2)+')'
    ctx.fillRect(0,0,w,h)
   }else if(sky.laser?.bolt.visible)drawLaser()
+  if(sky.thrust)drawFlightBoost()
   if(!sky.victory)flightStick(2*x-1,1-2*y)
  }
  if(mode===2&&race.finish?.crossed){
