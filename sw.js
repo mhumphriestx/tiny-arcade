@@ -7,7 +7,7 @@ self.addEventListener('message',event=>{
 const prefix='tiny-arcade-'+self.registration.scope+'-'
 const release=prefix+arcadeVersion
 const assets=['index.html','version.js','mobile.css','manifest.webmanifest','icon-192.png','icon-512.png',
- 'icon-maskable.png','three.min.js','fredoka.woff2','art.js','controls.js','drawing.js','game.js','sky.js','range.js','effects.js','stages.js','mobile.js',
+ 'icon-maskable.png','three.min.js','fredoka.woff2','art.js','controls.js','drawing.js','game.js','buggy.js','sky.js','range.js','effects.js','stages.js','mobile.js',
  'color-red.wav','color-orange.wav','color-yellow.wav','color-green.wav','color-blue.wav','color-purple.wav',
  'hit-cone.wav','hit-ice.wav','hit-rock.wav','hit-crab.wav','hit-wood.wav',
  'ouch.wav','whoa.wav','boom.wav','amazing.wav','quack.wav','eagle.wav','rocket.wav','crowd.wav','skid.wav','retro.wav','soaring.wav']

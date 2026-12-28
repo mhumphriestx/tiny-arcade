@@ -40,7 +40,7 @@ tiltButton.onclick=async()=>{
  tiltEnabled=enable
  remember('tilt',enable?'on':'off')
  sensorButtons()
- $('sensorInfo').textContent=enable?'Hold steady at the start of each flight or race to set the center.':'Drag to steer in Sky Flyer and Turbo Dash.'
+ $('sensorInfo').textContent=enable?'Hold steady at the start of each flight or drive to set the center.':'Drag to steer in Sky Flyer, Turbo Dash and Dune Buggy.'
 }
 function centerTilt(){
  level=tiltSample=null
@@ -58,7 +58,7 @@ function readTilt(e){
  if(!level)level=tiltSample
 }
 function trackTilt(){
- const active=playing&&touchPlay&&tiltEnabled&&(mode===1||mode===2)
+ const active=playing&&touchPlay&&tiltEnabled&&(mode===1||mode===2||mode===4)
  if(active===tiltListening)return
  tiltListening=active
  centerTilt()

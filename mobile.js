@@ -1,6 +1,6 @@
 ﻿let touchPlay=false,toddler=false,drag=null,holdTimer=0,wake=null
 const parentPanel=$('settings'),contacts=new Map()
-const gameHint=()=>tiltHint()||(touchPlay?['Tap a balloon to launch!','Drag to fly through the rings!','Drag to steer • Up for speed','Tap a color, then drag to draw!'][mode]:instructions[mode])
+const gameHint=()=>tiltHint()||(touchPlay?['Tap a balloon to launch!','Drag to fly through the rings!','Drag to steer • Up for speed','Tap a color, then drag to draw!','Drag to steer • Up for speed!'][mode]:instructions[mode])
 if(navigator.maxTouchPoints)$('hint').textContent='Tap a game to play!'
 
 async function enterLandscape(){
@@ -50,6 +50,7 @@ document.addEventListener('fullscreenchange',()=>{
  if(!document.fullscreenElement&&touchPlay)pauseGame()
 })
 function clearTouch(){
+ if(mode===4)x=.5
  endStroke();drag=null;contacts.clear()
  clearTimeout(holdTimer);holdTimer=0
  $('corners').classList.remove('holding')
@@ -99,7 +100,7 @@ function contact(e){
  if(e.type==='pointerup'||e.type==='pointercancel'){
   contacts.delete(id)
   endStroke(id)
-  if(drag?.id===id)drag=null
+  if(drag?.id===id){drag=null;if(mode===4)x=.5}
   checkCorners()
   return
  }
@@ -123,7 +124,7 @@ function contact(e){
   if(mode===0){x=px/w;y=py/h;launchShot()}
   else if(mode===3)startStroke(px,py,id)
  }else if(mode===3)drawTo(px,py,id)
- else if(mode===1||mode===2){
+ else if(mode===1||mode===2||mode===4){
   // A stationary contact never owns steering.
   if(!drag&&Math.hypot(px-point.startX,py-point.startY)>4)drag={id,px:point.startX,py:point.startY}
   if(drag?.id!==id)return

@@ -1,5 +1,5 @@
 ﻿const $=id=>document.getElementById(id), ctx=$('art').getContext('2d')
-const names=['Balloon Pop','Sky Flyer','Turbo Dash','Rainbow Draw'],colors=['#f13370','#0986eb','#8043ea','#008876']
+const names=['Balloon Pop','Sky Flyer','Turbo Dash','Rainbow Draw','Dune Buggy'],colors=['#f13370','#0986eb','#8043ea','#008876','#df5014']
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
 const grad=(id,a,b)=>`<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
 const cloud=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" fill="white" d="M0 0Q0 -35 33 -34A44 44 0 0 1 117 -48Q159 -55 161 -18Q197 -24 200 0Z"/>`
@@ -62,8 +62,25 @@ ${['#ff396d','#ff9625','#ffda16','#58d447','#04bcfa','#9952ff'].map((c,i)=>`<pat
 <path d="M-19 -119 Q0 -128 19 -119V-19L0 12L-19 -19Z" fill="#34357b"/>
 <rect x="-19" y="-109" width="38" height="85" fill="#ff3270"/><path d="M-10 -107V-27" stroke="#ff97ba" stroke-width="8"/>
 <path d="M-19 -24H19L5 0H-5Z" fill="#ffdd94"/></g></g>`+spark(30,52,1)+spark(261,180,1.2)+spark(89,194,.8)]
+illustrations.push(`
+<circle cx="229" cy="64" r="38" fill="#fff590"/>
+<path d="M0 116Q70 85 152 128T300 109V246H0" fill="#ffca4c"/>
+<path d="M0 188Q72 218 141 165T300 143V246H0" fill="#ff9627"/>
+<path d="M0 195L150 157 0 224M39 246L220 157 133 246" fill="#ffe482"/>
+<g transform="rotate(-14 150 136)">
+<path d="M92 138L76 26" stroke="#292449" stroke-width="6"/>
+<path d="M76 25L10 40 80 59Z" fill="#ff245c"/>
+<path d="M84 128L117 73Q122 65 136 65H172Q184 65 190 76L216 132" fill="#135084" stroke="#212048" stroke-width="13"/>
+<path d="M107 113L129 76H176L198 113" fill="#64ecff"/>
+<path d="M48 111H215L260 143 245 179H61Z" fill="#152047" stroke="#172349" stroke-width="11" stroke-linejoin="round"/>
+<path d="M42 105H182L203 129H264V155H54Z" fill="#00e5dc"/>
+<path d="M72 108H176L190 121H74Z" fill="#fffbaf"/>
+<path d="M154 132H184L169 154H139Z" fill="#ff5821"/>
+<rect x="199" y="136" width="55" height="12" rx="5" fill="#ffdc23"/>
+<path d="M41 134L59 117H124L145 144M178 146L197 118H250L273 144" fill="none" stroke="#ff7022" stroke-width="12" stroke-linejoin="round"/>
+`+[91,222].map(x=>`<g transform="translate(${x} 165)"><circle r="42" fill="#171735" stroke="#30355b" stroke-width="7" stroke-dasharray="12 5"/><circle r="26" fill="#ff9426"/><circle r="17" fill="#462650"/><circle r="8" fill="#fff3c4"/></g>`).join('')+'</g>'+spark(246,44,1)+spark(32,164,.8))
 $('games').innerHTML=names.map((n,i)=>`<button class="card" style="--c:${colors[i]}"><svg aria-hidden="true" viewBox="0 0 300 246" xmlns="http://www.w3.org/2000/svg">
-${grad('sky'+i,['#10bdf7','#3389fe','#6432df','#17d6ae'][i],['#cbffff','#a9f6ff','#ff8692','#b6ffe8'][i])}
+${grad('sky'+i,['#10bdf7','#3389fe','#6432df','#17d6ae','#16bafa'][i],['#cbffff','#a9f6ff','#ff8692','#b6ffe8','#fff1b5'][i])}
 ${i===1?grad('red','#ff6041','#de001d'):i===2?grad('sun','#fff87e','#ff862a')+grad('gold','#fff243','#ff9900'):''}
 <rect width="300" height="246" fill="url(#sky${i})"/>${illustrations[i]}</svg><div class="label">${n}</div></button>`).join('')
 

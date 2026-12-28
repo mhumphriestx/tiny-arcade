@@ -1,5 +1,5 @@
 ﻿const T=THREE, canvas=$('art'),scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,220)
-const instructions=['Aim and click to launch!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Click an ink well, then hold the left mouse button to draw.']
+const instructions=['Aim and click to launch!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Click an ink well, then hold the left mouse button to draw.','Steer sideways • Move up for speed!']
 let renderer,mode=-1,playing=false,muted=false,audio,w,h,x=.5,y=.5,time=0,score=0,particles=[],objects=[],hero,prop,track=[],distance=0,kick=0
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v))
 function resize(){
@@ -117,7 +117,7 @@ theme.loop=retro.loop=true
 theme.volume=.16;retro.volume=.17
 let musicEnabled=true
 function syncMusic(){
- const music=mode===2?retro:theme
+ const music=(mode===2||mode===4)?retro:theme
  if(music===retro)theme.pause()
  else retro.pause()
  if(!playing||muted||!musicEnabled)music.pause()
@@ -143,9 +143,9 @@ function syncMotor(){
  }
  if(motor)return
  const shaft=audio.createOscillator(),level=audio.createGain()
- const harmonics=Float32Array.from(mode===2?[0,.36,1,.44,.53,.28,.1,.21,.12,.05,.08]:[0,.12,.55,.18,1,.14,.35,.12,.24,.07,.12,.06,.08,.04,.03])
+ const harmonics=Float32Array.from((mode===2||mode===4)?[0,.36,1,.44,.53,.28,.1,.21,.12,.05,.08]:[0,.12,.55,.18,1,.14,.35,.12,.24,.07,.12,.06,.08,.04,.03])
  shaft.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics))
- shaft.frequency.value=mode===2?48:26
+ shaft.frequency.value=(mode===2||mode===4)?48:26
  level.gain.value=0
  level.gain.setTargetAtTime(.065,audio.currentTime,.12)
  shaft.connect(level).connect(audio.destination)
@@ -690,6 +690,7 @@ function init(stage=0){
  camera.far=mode===2?roadLength+60:220
  camera.updateProjectionMatrix()
  scene.fog=mode===2?new T.Fog(0xff9797,75,roadLength-18):mode===1?new T.Fog(0xbfedff,38,136):null
+ if(mode===4)return startBuggy()
  if(mode===3)return
  if(mode===0){
   prepareRange()
@@ -1027,6 +1028,7 @@ function frame(now){
  if(!playing)return
  time+=dt;ctx.clearRect(0,0,w,h)
  if(mode===3)return drawFrame()
+ if(mode===4)return driveBuggy(dt)
  const speed=mode?travel(dt):balloons(dt)
  if(mode===1)rainbowTrails.update()
  renderer.render(scene,camera)
