@@ -44,7 +44,7 @@ function boostSound(){
  }
  const source=audio.createBufferSource()
  source.buffer=boostBuffer
- if(mode===1||race.boostLevel===2)source.playbackRate.value=1.24
+ if(race.boostLevel===2)source.playbackRate.value=1.24
  source.connect(audio.destination)
  source.onended=()=>{if(boostSource===source)boostSource=null}
  boostSource=source

@@ -108,7 +108,7 @@ function stopClips(){
  stopBoostSound()
  crowd.pause();screech.pause()
  for(const clip of obstacleSounds)clip.pause()
- quack.pause();eagleCall.pause();ouch.pause()
+ quack.pause();eagleCall.pause();rocketEngine.pause();ouch.pause()
  lastCheer?.pause()
  nextCheer=0
 }
@@ -957,10 +957,10 @@ function travel(dt){
    race.coinStreak=0;combo=null
   }
   if(!o.m.visible||Math.abs(o.z)>=(fly ? .78 : 1.1))continue
-  const turbo=fly&&o.blue?.visible&&Math.hypot(a-o.blue.position.x,b-o.ty)<2.52
+  const turbo=fly&&o.blue?.visible&&Math.hypot(a-o.blue.position.x,b-o.blue.position.y)<2.52
   if(turbo||(fly?Math.hypot(a-tx,b-ty)<2.52:Math.abs(a-tx)<1.9)){
    if(o.blue)o.blue.visible=false
-   if(turbo){sky.boostUntil=time+2.5;boostSound()}
+   if(turbo){sky.boostUntil=time+2.5;playRaceClip(rocketEngine)}
    o.m.visible=false;celebrate(w*.5,h*.56,o.i)
    if(!fly&&race.finish)break
   }

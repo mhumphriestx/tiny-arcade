@@ -1,4 +1,6 @@
 // Sky Flyer progression. A wave is cleared only if every active target is down.
+const rocketEngine=new Audio('rocket.wav')
+rocketEngine.volume=.58
 const eagleCall=new Audio('eagle.wav')
 eagleCall.volume=.48
 function screechEagle(){
@@ -279,6 +281,7 @@ function placePass(ring){
   const side=j?1:-1
   ring.peaks[j].position.set(ring.tx+side*5.7,ring.ty+between(2.4,4.7),0)
  }
+ ring.peaks[2].scale.x=1
  ring.peaks[2].visible=climb
  ring.peaks[2].position.set(ring.tx,ring.ty-3.25,0)
 }
@@ -287,16 +290,34 @@ function updatePass(ring){
  if(score>=5&&ring.z>0&&ring.m.visible&&!ring.paired){
   ring.paired=true
   ring.pairStart=time
-  const side=ring.tx>0?-1:1
-  ring.blue.position.set(ring.tx+side*5.65,ring.ty,-ring.z)
+  // Keep both approaches inside steering range and leave space between
+  // the edge of each hoop and the slope of the dividing summit.
+  const side=ring.i%2?1:-1
+  const high=ring.i%4<2?1:-1
+  const gap=between(4.75,5.15)
+  ring.original={x:ring.tx,y:ring.ty}
+  ring.goldX=-side*gap
+  ring.goldY=-high*between(1.05,1.85)
+  ring.blue.position.set(side*gap,high*between(1.05,1.85),-ring.z)
   ring.blue.visible=true
+  ring.peaks[2].visible=true
  }
  if(ring.paired){
   const grow=smoothStep((time-ring.pairStart)/.45)
+  const {x,y}=ring.original
+  ring.tx=x+(ring.goldX-x)*grow
+  ring.ty=y+(ring.goldY-y)*grow
   ring.blue.position.z=-ring.z
   ring.blue.scale.setScalar(grow)
-  const side=ring.tx>0?-1:1
-  ring.peaks[side===1?1:0].position.x=ring.tx+side*(5.7+5.65*grow)
+  for(let j=0;j<2;j++){
+   const side=j?1:-1
+   const outer=ring.peaks[j].position
+   outer.x=x*(1-grow)+side*(5.7+Math.abs(ring.goldX)*grow)
+   outer.y=3.5+side*.55*Math.sin(ring.i)
+  }
+  const divider=ring.peaks[2]
+  divider.position.set(x*(1-grow),(y-3.25)*(1-grow)+2.35*grow,-ring.z)
+  divider.scale.x=.73
  }
  const p=hero.position
  for(const peak of ring.peaks){
@@ -306,7 +327,7 @@ function updatePass(ring){
   const below=peak.position.y-p.y
   if(below<-.36)continue
   const radius=Math.max(0,below)*peak.slope
-  if(Math.hypot(Math.max(0,Math.abs(p.x-peak.position.x)-.94),ring.z)>radius+.18)continue
+  if(Math.hypot(Math.max(0,Math.abs(p.x-peak.position.x)-.94)/peak.scale.x,ring.z)>radius+.18)continue
   ring.struck=true
   impact=time
   damage=Math.min(repairs,damage+1)
