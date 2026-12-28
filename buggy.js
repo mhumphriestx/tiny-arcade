@@ -112,7 +112,8 @@ function buildDesert(){
   shape(rock,mesa,0xdf5e32,0,top*.79,0,11,top*.48,10)
   shape(rock,mesa,0xffa44c,0,top,0,10,1.6,9)
  }
- const car=group(world),body=group(car),tires=[]
+ const pivot=group(world),car=group(pivot),body=group(car),tires=[]
+ car.position.y=-1.15
  const rubber=0x16152d,teal=0x00cbd5,orange=0xff5a0b
  const tread=new T.CylinderGeometry(1,1,1,20).rotateZ(Math.PI/2)
  function wheelAt(side,z){
@@ -160,7 +161,8 @@ function buildDesert(){
  pole.add(fabric);fabric.frustumCulled=false
  const shadow=ball(world,0x9c512c,0,0,0,1.58,.04,2,true)
  const dust=Array.from({length:34},()=>({m:shape(world,new T.IcosahedronGeometry(1),0xffde9a,0,0,0,1,1,1,true)}))
- return {world,patches,horizon,skyCamera,car,body,tires,pole,flag,shadow,dust}
+ return {world,patches,horizon,skyCamera,pivot,car,body,tires,pole,flag,shadow,dust,
+  tracks:buggyTracks(world),extras:desertExtras(world),burst:landingSpray(world)}
 }
 
 function startBuggy(){
@@ -168,9 +170,13 @@ function startBuggy(){
  scene.add(desert.world)
  scene.fog=new T.Fog(0xffe2bf,52,167)
  for(const p of desert.dust)p.m.visible=false
- hero=desert.car
+ hero=desert.pivot
+ desert.tracks.reset()
+ for(const item of desert.extras)item.ready=0
+ desert.burst.visible=false
  buggy={a:0,b:78,height:0,speed:19,heading:0,turn:0,vy:0,pitch:0,bank:0,air:0,
-  camHeight:0,spray:0,cursor:0,bounce:0,lastX:.5,idle:0,elapsed:0,flagTurn:0}
+  camHeight:0,spray:0,cursor:0,bounce:0,lastX:.5,idle:0,elapsed:0,flagTurn:0,
+  boost:0,ramp:null,stunt:null,landing:null}
 }
 function moveBuggy(dt){
  const v=buggy
@@ -184,13 +190,27 @@ function moveBuggy(dt){
  // Carry uphill momentum over the crest. Small substeps keep landings stable.
  v.height+=(v.vy-13*dt)*dt
  v.vy-=dt*26
- if(v.height>ground){
+ checkDesertExtras(v,dt)
+ if(v.ramp){
+  v.height=2*v.ramp.progress
+  v.vy=v.speed*.4
+  if(v.ramp.progress>=1){
+   v.ramp=null
+   v.vy=26
+   v.stunt=Math.random()<.5?'Backflip!':'Barrel roll!'
+   v.spin=Math.random()<.5?1:-1
+   beep(290,1250,.5)
+  }
+ }else if(v.height>ground){
   v.air+=dt
  }else{
-  if(v.air>.26){
+  if(v.air>.65){
+   bigLanding(v)
+  }else if(v.air>.26){
    v.bounce=.23
    vibrateHit(24);beep(145,48,.15)
   }
+  v.stunt=null
   v.air=0
   v.height=ground
   v.vy=v.speed*slope
@@ -199,6 +219,7 @@ function moveBuggy(dt){
  v.pitch+=(Math.atan(v.vy/v.speed)*(v.air ? .55:1)-v.pitch)*smooth
  v.bank+=((v.air?0:Math.atan(bank))-v.bank)*smooth
  v.bounce=Math.max(0,v.bounce-dt)
+ desert.tracks.record(v)
 }
 function waveBuggyFlag(v,dt){
  const {flag,pole}=desert
@@ -224,7 +245,7 @@ function waveBuggyFlag(v,dt){
 function buggyDust(dt,v){
  const {dust}=desert,drift=Math.abs(v.turn),wind=v.speed/35
  const dx=Math.sin(v.heading),dz=-Math.cos(v.heading)
- if(!v.air)v.spray+=dt*(10+wind*14+drift*36+(v.bounce?55:0))
+ if(!v.air&&!v.ramp)v.spray+=dt*(10+wind*14+drift*36+(v.bounce?55:0))
  while(v.spray>=1){
   v.spray--
   const p=dust[v.cursor++%dust.length],side=v.cursor%2?1:-1
@@ -248,7 +269,7 @@ function buggyDust(dt,v){
 }
 function driveBuggy(dt){
  steerByTilt(dt)
- const v=buggy,{car,tires,body,shadow}=desert
+ const v=buggy,{pivot,car,tires,body,shadow}=desert
  // Let the wheel return after a mouse sweep, or when touch steering is released.
  if(!touchPlay){
   v.idle=x===v.lastX?v.idle+dt:0
@@ -258,15 +279,21 @@ function driveBuggy(dt){
  const steer=2*x-1,grip=trailDistance(v.a,v.b)<7
  const target=Math.sign(steer)*clamp((Math.abs(steer)-.055)/.945)
  v.turn+=(target-v.turn)*(1-Math.exp(-dt*7))
- v.speed+=((10+22*(1-y)+(grip?3:0))-v.speed)*(1-Math.exp(-dt*2))
+ const boost=clamp((v.boost-time)*3)
+ v.speed+=((10+22*(1-y)+(grip?3:0)+boost*12)-v.speed)*(1-Math.exp(-dt*3))
  v.elapsed+=dt
  while(v.elapsed>=1/120){
   moveBuggy(1/120)
   v.elapsed-=1/120
  }
  const drift=v.turn*Math.abs(v.turn),wind=v.speed/35
- car.position.set(v.a,v.height+.05,v.b)
- car.rotation.set(v.pitch,-v.heading-.33*drift,v.bank,'YXZ')
+ pivot.position.set(v.a,v.height+1.2,v.b)
+ pivot.rotation.y=-v.heading-.33*drift
+ // The arc clears even the highest dune throughout this rotation.
+ const rotation=v.stunt?2*Math.PI*smoothStep((v.air-.09)/.94):0
+ car.rotation.set(v.pitch+(v.stunt==='Backflip!'?rotation:0),0,
+  v.bank+(v.stunt==='Barrel roll!'?rotation*v.spin:0))
+ car.position.set(0,-1.15,0).applyQuaternion(car.quaternion)
  body.rotation.z=v.turn*.18
  body.position.y=-.19*Math.sin(Math.PI*v.bounce/.23)+.024*Math.sin(time*32)*wind
  for(const {axle,tire,z} of tires){
@@ -280,16 +307,20 @@ function driveBuggy(dt){
   Math.atan((sandHeight(v.a+1,v.b)-sandHeight(v.a-1,v.b))*.5))
  shadow.scale.set(1.62,.07,1.62)
  buggyDust(dt,v)
+ desert.tracks.draw(v)
+ showDesertExtras(v)
+ showLanding(v)
  // Look through the corner while the chassis slides across the view.
- const back=(9.1+wind*1.1)*Math.max(1,.73*h/w)
+ const back=(9.1+wind*1.1+(v.stunt?1.6*Math.sin(Math.PI*clamp(v.air/1.65)):0))*Math.max(1,.73*h/w)
  const angle=v.heading-.17*v.turn
  const a=v.a-Math.sin(angle)*back,b=v.b+Math.cos(angle)*back
  v.camHeight+=(v.height-v.camHeight)*(1-Math.exp(-dt*7))
  const lift=Math.max(v.camHeight+4.95,v.height+3.9,sandHeight(a,b)+2.55)
- camera.position.set(a,lift,b)
+ const shake=v.landing?clamp(1-(time-v.landing.start)*2.6):0
+ camera.position.set(a,lift+.38*shake*Math.sin((time-(v.landing?.start||0))*35),b)
  camera.lookAt(v.a+Math.sin(v.heading)*4,v.height+2.05-Math.min(2,altitude*.46),v.b-Math.cos(v.heading)*4)
  camera.rotateZ(-drift*.053)
- camera.fov=53+wind*10
+ camera.fov=53+wind*10+boost*6
  camera.far=177
  camera.updateProjectionMatrix()
  for(const patch of desert.patches){
@@ -307,9 +338,23 @@ function driveBuggy(dt){
  renderer.clearDepth()
  renderer.render(scene,camera)
  renderer.autoClear=true
+ if(shake){
+  const span=Math.min(w,h)
+  ctx.save()
+  ctx.translate(w*.5,h*.69)
+  ctx.globalAlpha=shake
+  for(let i=0;i<20;i++){
+   const angle=i*Math.PI/10,dx=Math.cos(angle),dy=Math.sin(angle)*.7
+   const r=span*(.18+.22*(1-shake)),end=r+span*(i%2?.067:.13)*shake
+   line([dx*r,dy*r,dx*end,dy*end],i%2?'#ffef87':'white',span*.014)
+  }
+  ctx.restore()
+ }
  steeringWheel(v.turn)
- if(time<4){
-  ctx.globalAlpha=clamp(4-time)
+ const label=v.stunt||(v.landing&&time-v.landing.start<.8?'Big air!':time<v.boost?'Boost!':'')
+ if(label)badge(label,w/2,h*.15,Math.min(w/14,h/12,55),'center')
+ else if(time<2){
+  ctx.globalAlpha=clamp(2-time)
   badge(gameHint(),w/2,h*.14,Math.min(w/26,h/17,36),'center')
   ctx.globalAlpha=1
  }
@@ -319,4 +364,186 @@ function drawDesertSky(){
  skyCamera.quaternion.copy(camera.quaternion)
  skyCamera.projectionMatrix.copy(camera.projectionMatrix)
  renderer.render(horizon,skyCamera)
+}
+
+// A rolling strip for each rear tire. Keep the imprint in world coordinates
+// and rebase it at the same seam as the desert, never across a jump.
+function buggyTracks(world){
+ const count=360,segments=[],geo=new T.BufferGeometry()
+ const pos=new T.BufferAttribute(new Float32Array(count*8*3),3)
+ const uv=[],indices=[]
+ for(let i=0;i<count*2;i++){
+  const j=i*4
+  indices.push(j,j+1,j+2,j+2,j+1,j+3)
+  uv.push(0,0,1,0,0,1,1,1)
+ }
+ geo.setIndex(indices)
+ geo.setAttribute('position',pos)
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ const canvas=document.createElement('canvas')
+ canvas.width=64;canvas.height=48
+ const c=canvas.getContext('2d')
+ c.fillStyle='#9f431b';c.fillRect(0,0,64,48)
+ c.strokeStyle='#562509';c.lineWidth=9
+ c.beginPath();c.moveTo(0,12);c.lineTo(32,30);c.lineTo(64,12);c.stroke()
+ c.fillStyle='#ffe49a';c.fillRect(0,0,4,48);c.fillRect(60,0,4,48)
+ const strip=new T.Mesh(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),
+  transparent:true,opacity:.56,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
+ strip.frustumCulled=false
+ world.add(strip)
+ let previous,cursor=0
+ function record(v){
+  if(v.air||v.ramp||v.stunt){previous=null;return}
+  if(previous&&Math.hypot(wrapSand(v.a-previous.a),wrapSand(v.b-previous.b))<.39)return
+  const angle=v.heading+.33*v.turn*Math.abs(v.turn)
+  const dx=Math.sin(angle),dz=Math.cos(angle)
+  const next={a:v.a,b:v.b,edges:[]}
+  for(const offset of [-1.49,-.83,.83,1.49]){
+   const a=v.a-1.11*dx+offset*dz,b=v.b+1.11*dz+offset*dx
+   next.edges.push({a,b,height:sandHeight(a,b)+.065})
+  }
+  if(previous)segments[cursor++%count]=[previous,next]
+  previous=next
+ }
+ function draw(v){
+  let n=0
+  for(const segment of segments){
+   // A quad must never straddle the far seam and stretch across the map.
+   if(Math.hypot(wrapSand(segment[0].a-v.a),wrapSand(segment[0].b-v.b))>140)continue
+   for(let side=0;side<4;side+=2)for(const sample of segment)for(let i=side;i<side+2;i++){
+    const p=sample.edges[i]
+    pos.setXYZ(n++,v.a+wrapSand(p.a-v.a),p.height,v.b+wrapSand(p.b-v.b))
+   }
+  }
+  geo.setDrawRange(0,n/4*6)
+  pos.needsUpdate=true
+ }
+ return {record,draw,reset(){previous=null;cursor=segments.length=0}}
+}
+
+function desertExtras(world){
+ const extras=[]
+ const ramp=new T.Group(),pickup=new T.Group()
+ // Opposed faces let the same jump work in either direction.
+ for(const side of [-1,1]){
+  const deck=group(ramp)
+  deck.position.set(0,.96,side*2.5)
+  deck.rotation.x=side*Math.atan(.4)
+  box(deck,0xff5716,0,0,0,8,.15,5.39)
+  for(const s of [-1,1]){
+   box(deck,0xffde26,s*3.77,.09,0,.42,.15,5.39,true)
+   for(let j=-1;j<=1;j++)box(deck,white,s*1.29,.09,j*1.52,2.99,.06,.45,true).rotation.y=-side*s*.49
+  }
+ }
+ for(let i=-4;i<=4;i++)box(ramp,0xb6351c,0,0,i,7.94,3.6-.8*Math.abs(i),1)
+ const bolt=new T.Shape()
+ bolt.moveTo(.1,1.22)
+ for(const [a,b] of [[-.83,-.15],[-.14,-.15],[-.36,-1.23],[.86,.24],[.19,.24],[.66,1.22]])bolt.lineTo(a,b)
+ bolt.closePath()
+ shape(pickup,new T.ExtrudeGeometry(bolt,{depth:.16,bevelSize:.045,bevelThickness:.045,bevelSegments:1}),
+  0xffe729,0,0,0,1,1,1,true)
+ shape(pickup,new T.TorusGeometry(1.52,.155,8,36),0x00ecff,0,0,0,1,1,1,true)
+ shape(pickup,new T.TorusGeometry(1.52,.08,8,36),white,0,0,.11,1,1,1,true)
+ function add(a,b,angle){
+  const jump=angle!==undefined
+  const m=(jump?ramp:pickup).clone()
+  world.add(m)
+  extras.push({m,a,b,jump,angle,base:sandHeight(a,b),ready:0})
+ }
+ add(0,27);add(0,-28,0);add(0,-114);add(0,135,0)
+ for(const side of [-1,1]){
+  const a=61*side
+  add(a,21*Math.sin(a*desertAngle*2),Math.PI/2+Math.atan(42*desertAngle*Math.cos(a*desertAngle*2)))
+  add(124*side,21*Math.sin(124*side*desertAngle*2))
+  add(35*side,21*Math.sin(35*side*desertAngle*2))
+ }
+ for(let i=0;i<12;i++){
+  const angle=i*Math.PI/6+Math.PI/12
+  add(100*Math.cos(angle),100*Math.sin(angle),i%3===1?angle:undefined)
+ }
+ for(let i=0;i<26;i++){
+  const a=wrapSand(i*93.67+33),b=wrapSand(i*i*19.76+46)
+  if(trailDistance(a,b)>15)add(a,b)
+ }
+ return extras
+}
+function checkDesertExtras(v,dt){
+ if(v.ramp){
+  v.ramp.progress=Math.min(1,v.ramp.progress+v.speed*dt/5)
+  return
+ }
+ for(const item of desert.extras){
+  if(time<item.ready)continue
+  const a=wrapSand(v.a-item.a),b=wrapSand(v.b-item.b)
+  if(Math.abs(a)>8||Math.abs(b)>8)continue
+  if(item.jump){
+   if(v.air||v.stunt)continue
+   const along=a*Math.sin(item.angle)-b*Math.cos(item.angle)
+   const across=a*Math.cos(item.angle)+b*Math.sin(item.angle)
+   if(Math.abs(across)>5.3||Math.abs(along)>5)continue
+   v.ramp={progress:clamp(1-Math.abs(along)/5)}
+   item.ready=time+2.5
+   return
+  }
+  if(a*a+b*b>10||Math.abs(v.height-item.base)>3)continue
+  item.ready=time+7
+  v.boost=time+3
+  boostSound(1);coinChime(1.18)
+ }
+}
+function showDesertExtras(v){
+ for(const {m,a,b,base,jump,angle,ready} of desert.extras){
+  const dx=wrapSand(a-v.a),dz=wrapSand(b-v.b)
+  m.visible=(jump||time>=ready)&&dx*dx+dz*dz<140*140
+  if(!m.visible)continue
+  m.position.set(v.a+dx,jump?0:base+1.9+.28*Math.sin(time*4+a),v.b+dz)
+  m.rotation.y=jump?-angle:-v.heading
+  if(!jump)m.rotation.z=Math.sin(time*4+b)*.16
+ }
+}
+
+function landingSpray(world){
+ const burst=group(world)
+ const grain=new T.IcosahedronGeometry(1)
+ for(let i=0;i<42;i++){
+  const color=[0xffeaba,0xffca64,0xfff9e6,0xffad44][i%4]
+  const m=shape(burst,grain,color,0,0,0,1,1,1,true)
+  m.userData={angle:i*2.4,speed:5+i%9,up:3+(i*7)%8}
+ }
+ return burst
+}
+function bigLanding(v){
+ v.landing={a:v.a,b:v.b,start:time,dx:Math.sin(v.heading)*v.speed,dz:-Math.cos(v.heading)*v.speed}
+ v.bounce=.23
+ vibrateHit([38,30,22])
+ if(!audio||muted)return
+ // A double suspension thud with a softer, longer tail of scattering sand.
+ impactSound(false)
+ beep(105,36,.36)
+ const rate=audio.sampleRate
+ const clip=audio.createBuffer(1,Math.ceil(rate*.55),rate),data=clip.getChannelData(0)
+ let low=0
+ for(let i=0;i<data.length;i++){
+  const t=i/rate,noise=Math.random()*2-1
+  low+=(noise-low)*.19
+  data[i]=(.16*low+.035*noise)*Math.min(1,t*22)*Math.exp(-6*t)
+  if(t>.092)data[i]+=.14*Math.sin((t-.092)*395)*Math.exp(-23*(t-.092))
+ }
+ const source=audio.createBufferSource()
+ source.buffer=clip;source.connect(audio.destination);source.start()
+}
+function showLanding(v){
+ const burst=desert.burst
+ if(!v.landing)return
+ const t=time-v.landing.start
+ burst.visible=t<.72
+ if(!burst.visible)return
+ for(const m of burst.children){
+  const {angle,speed,up}=m.userData
+  const r=1.4+speed*t*1.65,carry=t*.72*(1-t)
+  const a=v.a+wrapSand(v.landing.a-v.a+Math.cos(angle)*r+carry*v.landing.dx)
+  const b=v.b+wrapSand(v.landing.b-v.b+Math.sin(angle)*r+carry*v.landing.dz)
+  m.position.set(a,sandHeight(a,b)+Math.max(.1,t*(up-13*t)),b)
+  m.scale.setScalar((.24+.035*up)*(1-t/.72))
+ }
 }
