@@ -1,5 +1,5 @@
 ﻿const $=id=>document.getElementById(id), ctx=$('art').getContext('2d')
-const names=['Balloon Pop','Sky Flyer','Turbo Dash','Rainbow Draw','Dune Buggy'],colors=['#f13370','#0986eb','#8043ea','#008876','#df5014']
+const names=['Balloon Pop','Sky Flyer','Turbo Dash','Rainbow Draw','Dune Buggy','Toy Piano'],colors=['#f13370','#0986eb','#8043ea','#008876','#df5014','#9e32db']
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
 const grad=(id,a,b)=>`<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
 const cloud=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" fill="white" d="M0 0Q0 -35 33 -34A44 44 0 0 1 117 -48Q159 -55 161 -18Q197 -24 200 0Z"/>`
@@ -79,8 +79,20 @@ illustrations.push(`
 <rect x="199" y="136" width="55" height="12" rx="5" fill="#ffdc23"/>
 <path d="M41 134L59 117H124L145 144M178 146L197 118H250L273 144" fill="none" stroke="#ff7022" stroke-width="12" stroke-linejoin="round"/>
 `+[91,222].map(x=>`<g transform="translate(${x} 165)"><circle r="42" fill="#171735" stroke="#30355b" stroke-width="7" stroke-dasharray="12 5"/><circle r="26" fill="#ff9426"/><circle r="17" fill="#462650"/><circle r="8" fill="#fff3c4"/></g>`).join('')+'</g>'+spark(246,44,1)+spark(32,164,.8))
+illustrations.push(`
+<g transform="rotate(-9 150 140)">
+<rect x="20" y="71" width="260" height="149" rx="20" fill="#40167c"/>
+<rect x="20" y="63" width="260" height="147" rx="20" fill="#7730df"/>
+<rect x="32" y="108" width="236" height="91" rx="10" fill="#201451"/>
+${repeat(7,i=>`<rect x="${35+33*i}" y="111" width="31" height="84" rx="5" fill="white"/>
+<circle cx="${50+33*i}" cy="179" r="8" fill="${['#ff315f','#ff8012','#ffc800','#28ce65','#00bfe8','#4864ff','#bc48ff'][i]}"/>`)}
+${[1,2,4,5,6].map(i=>`<rect x="${24+i*33}" y="110" width="20" height="50" rx="4" fill="#211747"/>`).join('')}
+<path d="M49 84H93M49 94H93M207 84H251M207 94H251" stroke="#41239b" stroke-width="5" stroke-linecap="round"/>
+<path d="M150 59L159 76L179 79L164 93L168 112L150 103L132 112L136 93L121 79L141 76Z" fill="#ffe433" stroke="#ff9322" stroke-width="4"/></g>
+<path d="M75 55V21L124 12V43" fill="none" stroke="#4824ad" stroke-width="9"/>
+<ellipse cx="66" cy="55" rx="14" ry="10" fill="#4824ad"/><ellipse cx="115" cy="43" rx="14" ry="10" fill="#4824ad"/>`+spark(180,27,1.1)+spark(274,204,1.2)+spark(20,66,.75))
 $('games').innerHTML=names.map((n,i)=>`<button class="card" style="--c:${colors[i]}"><svg aria-hidden="true" viewBox="0 0 300 246" xmlns="http://www.w3.org/2000/svg">
-${grad('sky'+i,['#10bdf7','#3389fe','#6432df','#17d6ae','#16bafa'][i],['#cbffff','#a9f6ff','#ff8692','#b6ffe8','#fff1b5'][i])}
+${grad('sky'+i,['#10bdf7','#3389fe','#6432df','#17d6ae','#16bafa','#ff5cab'][i],['#cbffff','#a9f6ff','#ff8692','#b6ffe8','#fff1b5','#ffe698'][i])}
 ${i===1?grad('red','#ff6041','#de001d'):i===2?grad('sun','#fff87e','#ff862a')+grad('gold','#fff243','#ff9900'):''}
 <rect width="300" height="246" fill="url(#sky${i})"/>${illustrations[i]}</svg><div class="label">${n}</div></button>`).join('')
 

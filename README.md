@@ -1,5 +1,7 @@
 ﻿# Tiny Arcade
 
+**Toy Piano** plays 25 notes from middle C (C4) through C6. Tap several keys together or slide across the keyboard. In portrait, the lower notes are on the bottom row. On desktop, move the pointer and click or drag. The backing track pauses during piano play.
+
 ## Android
 
 Open the hosted HTTPS site in Chrome. Tap **Parents** and wait for **Ready for offline play**. Tap **Install Tiny Arcade** if offered, or use Chrome's menu to install the app. Launch it from the home screen, then test by reopening in airplane mode. Clearing site data or Android reclaiming storage can remove offline files. Open the site online again to restore them.

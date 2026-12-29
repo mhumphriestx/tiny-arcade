@@ -1,5 +1,5 @@
 ﻿const T=THREE, canvas=$('art'),scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,220)
-const instructions=['Aim and click to launch!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Click an ink well, then hold the left mouse button to draw.','Steer sideways • Move up for speed!']
+const instructions=['Aim and click to launch!','Move the mouse through the gold rings!','Move sideways to steer • Up to speed up • Down to slow down','Click an ink well, then hold the left mouse button to draw.','Steer sideways • Move up for speed!','Click or slide across the keys!']
 let renderer,mode=-1,playing=false,muted=false,audio,w,h,x=.5,y=.5,time=0,score=0,particles=[],objects=[],hero,prop,track=[],distance=0,kick=0
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v))
 function resize(){
@@ -102,6 +102,7 @@ function cheer(){
  lastCheer.play().catch(()=>{}) // Keep the original pop if playback is blocked.
 }
 function stopClips(){
+ if(mode===5)piano.stop()
  for(const source of activePops)source.stop()
  activePops.clear()
  stopColors()
@@ -120,7 +121,7 @@ function syncMusic(){
  const music=(mode===2||mode===4)?retro:theme
  if(music===retro)theme.pause()
  else retro.pause()
- if(!playing||muted||!musicEnabled)music.pause()
+ if(mode===5||!playing||muted||!musicEnabled)music.pause()
  else if(music.paused)music.play().catch(()=>{})
 }
 $('music').onclick=()=>{
@@ -132,7 +133,7 @@ $('music').onclick=()=>{
 // Model the propeller and piston pulses together so the pitch follows flight.
 let motor
 function syncMotor(){
- if(!audio||mode<1||mode===3||!playing||muted){
+ if(!audio||mode<1||mode===3||mode===5||!playing||muted){
   if(motor){
    const {shaft,level}=motor
    level.gain.setTargetAtTime(0,audio.currentTime,.012)
@@ -190,7 +191,7 @@ document.addEventListener('pointerlockchange',()=>{
 function startPlaying(){
  playing=true;$('pause').hidden=$('tools').hidden=true
  syncControls();syncMotor();syncMusic()
- beep(300,700)
+ if(mode!==5)beep(300,700)
 }
 document.addEventListener('pointerlockerror',()=>{if(mode>=0&&!playing)pause(true)})
 window.addEventListener('blur',()=>pauseGame())
@@ -220,6 +221,7 @@ document.addEventListener('mousemove',e=>{
  x=clamp(x+e.movementX/Math.min(w,1150)*1.25)
  y=clamp(y+e.movementY/Math.min(h,780)*1.15)
  if(mode===3)drawTo(x*w,y*h)
+ if(mode===5&&(e.buttons&1))piano.touch('mouse',x*w,y*h)
 })
 document.addEventListener('mousedown',e=>{if(playing)e.preventDefault()})
 document.addEventListener('auxclick',e=>{if(playing)e.preventDefault()})
@@ -229,7 +231,7 @@ document.querySelectorAll('.card').forEach((button,i)=>button.onclick=e=>{
  touchPlay=e.pointerType==='touch'||e.pointerType==='pen'||(!e.pointerType&&matchMedia('(pointer:coarse)').matches)
  mode=i;$('menu').hidden=true
  try{
-  if(mode!==3&&!renderer){
+  if(mode!==3&&mode!==5&&!renderer){
    renderer=new T.WebGLRenderer({canvas:$('world'),alpha:true,antialias:true})
    renderer.setPixelRatio(Math.min(devicePixelRatio,touchPlay?1.25:1.6))
   }
@@ -690,6 +692,7 @@ function init(stage=0){
  camera.far=mode===2?roadLength+60:220
  camera.updateProjectionMatrix()
  scene.fog=mode===2?new T.Fog(0xff9797,75,roadLength-18):mode===1?new T.Fog(0xbfedff,38,136):null
+ if(mode===5){piano.stop();return}
  if(mode===4)return startBuggy()
  if(mode===3)return
  if(mode===0){
@@ -789,9 +792,14 @@ function celebrate(a,b,ringIndex,points=1){
  }
  for(let i=0;i<32;i++)particles.push({a,b,vx:Math.random()*470-235,vy:Math.random()*440-310,life:.76,c:['#fff','#ffcf10','#ff3068','#18ffd5','#9942ff'][i%5]})
 }
-document.addEventListener('mouseup',e=>{if(!touchPlay&&e.button===0){firing=false;endStroke()}})
+document.addEventListener('mouseup',e=>{
+ if(touchPlay||e.button!==0)return
+ firing=false;endStroke()
+ if(mode===5)piano.release('mouse')
+})
 canvas.addEventListener('mousedown',e=>{
  if(!playing||touchPlay)return
+ if(mode===5&&e.button===0)piano.touch('mouse',x*w,y*h)
  if(mode===3&&e.button===0)markerDown()
  if(mode===1&&armed&&e.button===0){firing=true;burst=3}
  if(mode)return
@@ -1027,6 +1035,7 @@ function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now
  if(!playing)return
  time+=dt;ctx.clearRect(0,0,w,h)
+ if(mode===5)return piano.draw()
  if(mode===3)return drawFrame()
  if(mode===4)return driveBuggy(dt)
  const speed=mode?travel(dt):balloons(dt)
