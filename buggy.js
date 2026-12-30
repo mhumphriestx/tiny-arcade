@@ -2,7 +2,9 @@
 const desertSize=336, desertAngle=2*Math.PI/desertSize
 const wrapSand=n=>n-desertSize*Math.round(n/desertSize)
 let desert,buggy
-// Center and radii, all inside a repeating tile and clear of the level trails.
+// Basin centers and approximate extents. The dunes determine the waterline.
+const waterLevel=-.055
+let terrainVertices
 const ponds=[
  [24,54,15,16],[-28,19,18,14],[-53,-42,17,11],[38,-55,21,14],
  [137,61,22,19],[-133,75,21,20],[72,-128,23,20],[-100,-125,22,19],[-26,137,16,18]
@@ -18,20 +20,29 @@ function rampClearance(a,b){
  a=wrapSand(a);b=wrapSand(b)
  let nearest=20
  for(const r of shoreRamps){
-  const x=a-r.a+6*r.dx,z=b-r.b+6*r.dz
+  const x=wrapSand(a-r.a+6*r.dx),z=wrapSand(b-r.b+6*r.dz)
   if(Math.abs(x)<20&&Math.abs(z)<20)nearest=Math.min(nearest,Math.sqrt(x*x+z*z))
  }
  return nearest
 }
-function pondEdge(a,b){
+function basinDistance(a,b,dune,trail,clearance){
  a=wrapSand(a);b=wrapSand(b)
  let edge=20
  for(const [x,z,rx,rz] of ponds){
-  const dx=(a-x)/rx,dz=(b-z)/rz
+  const dx=wrapSand(a-x)/rx,dz=wrapSand(b-z)/rz
   if(Math.abs(dx)>3||Math.abs(dz)>3)continue
   edge=Math.min(edge,(Math.sqrt(dx*dx+dz*dz)-1)*Math.min(rx,rz))
  }
- return edge
+ if(edge>=17)return edge
+ // High ridges protrude into the pond, while water reaches into the hollows.
+ // Shorter wind ripples break up the banks, without flooding the roads or lips.
+ const u=a*desertAngle,v=b*desertAngle
+ const swale=2.8*Math.sin(17*u+9*v+Math.cos(14*v))+
+  2.2*Math.cos(22*v-11*u)+.7*Math.sin(39*u+26*v)
+ const shift=clamp((dune-5)*1.4+swale,-6,7)
+ const influence=smoothStep((17-edge)/11)*smoothStep((edge+10)/8)
+ const bank=edge+shift*influence*smoothStep((clearance-6)/5)
+ return Math.max(bank,10-trail,6.6-clearance)
 }
 function trailDistance(a,b){
  a=wrapSand(a);b=wrapSand(b)
@@ -40,33 +51,48 @@ function trailDistance(a,b){
 }
 function sandHeight(a,b,d=trailDistance(a,b)){
  if(d<=8)return 0
- const edge=pondEdge(a,b)
- if(edge<=0)return -.22*smoothStep(-edge/3)
  const u=a*desertAngle,v=b*desertAngle
  const swell=Math.sin(8*u+2*Math.sin(3*v))*.5+.5
  const crest=Math.cos(7*v+2*Math.sin(4*u))*.5+.5
  const t=clamp((d-8)/16)
- const approach=smoothStep((rampClearance(a,b)-9)/11)
- return approach*smoothStep(edge/17)*t*t*(3-2*t)*(1.1+4*swell+3*crest+3.4*swell*crest)
+ const dune=1.1+4*swell+3*crest+3.4*swell*crest
+ const clearance=rampClearance(a,b)
+ const edge=basinDistance(a,b,dune,d,clearance)
+ const approach=smoothStep((clearance-9)/11)
+ return approach*smoothStep(edge/16)*t*t*(3-2*t)*dune-.29*smoothStep((2-edge)/7)
+}
+// Sample the same two triangles per cell that the water plane intersects.
+function waterDepth(a,b){
+ const {position,cells}=terrainVertices
+ const x=(wrapSand(a)/desertSize+.5)*cells,z=(wrapSand(b)/desertSize+.5)*cells
+ const i=Math.min(cells-1,Math.floor(x)),j=Math.min(cells-1,Math.floor(z))
+ const dx=x-i,dz=z-j,k=j*(cells+1)+i
+ const right=position.getY(k+1),down=position.getY(k+cells+1)
+ const ground=dx+dz<=1
+  ? position.getY(k)*(1-dx-dz)+right*dx+down*dz
+  : position.getY(k+cells+2)*(dx+dz-1)+right*(1-dz)+down*(1-dx)
+ return waterLevel-ground
 }
 function sandTile(){
  const tile=new T.Group()
- addPonds(tile)
  const grid=new T.PlaneGeometry(desertSize,desertSize,240,240).rotateX(-Math.PI/2)
  const pos=grid.attributes.position,colors=[]
- const sand=new T.Color(0xffad42),light=new T.Color(0xffdf78)
+ const sand=new T.Color(0xffad42),light=new T.Color(0xffdf78),damp=new T.Color(0xca793b)
  const road=new T.Color(0xde7439),stripe=new T.Color(0xffefad),shade=new T.Color()
  for(let i=0;i<pos.count;i++){
   const a=pos.getX(i),b=pos.getZ(i),d=trailDistance(a,b),height=sandHeight(a,b,d)
   pos.setY(i,height)
   const ripple=Math.sin(desertAngle*(b*43+a*11)+Math.sin(a*desertAngle*12)*4)
   shade.copy(sand).lerp(light,.23+.065*ripple+height*.055)
+  if(height<0)shade.lerp(damp,clamp(-height*11))
   if(d<8)shade.copy(road).lerp(light,.08+.06*ripple)
    .lerp(stripe,clamp((d-5.25)/1.35)).lerp(sand,clamp((d-6.6)/1.4))
   colors.push(shade.r,shade.g,shade.b)
  }
  grid.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  grid.computeVertexNormals()
+ terrainVertices={position:pos,cells:grid.parameters.widthSegments}
+ addPonds(tile,grid)
  // Share the continuous surface normals, but cull unseen sections separately.
  const material=new T.MeshLambertMaterial({vertexColors:true})
  for(let x=0;x<240;x+=40)for(let z=0;z<240;z+=40){
@@ -101,7 +127,7 @@ function sandTile(){
  }
  for(let i=0;i<250;i++){
   const a=wrapSand(i*127.43),b=wrapSand(i*i*11.239+27)
-  if(trailDistance(a,b)<11||pondEdge(a,b)<2.5||rampClearance(a,b)<10)continue
+  if(trailDistance(a,b)<11||waterDepth(a,b)>-.045||rampClearance(a,b)<10)continue
   const base=sandHeight(a,b),s=.54+.44*(1+Math.sin(i*27))
   if(i%3){
    place(a,base+1.3*s,b,.62*s,3.5*s,.62*s,0x058b67)
@@ -221,7 +247,7 @@ function moveBuggy(dt){
   v.heading+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*22)
  }else v.heading+=v.turn*dt*(1.48-.41*v.speed/35)*(v.crossingSpeed ? .12:v.air ? .34:1)
  // Keep a boosted jump from overshooting the bank into the next pond.
- if(v.crossingSpeed)v.speed=clamp(v.speed,v.crossingSpeed,v.crossingSpeed+8)
+ if(v.crossingSpeed)v.speed=clamp(v.speed,v.crossingSpeed,v.crossingSpeed+6)
  const dx=Math.sin(v.heading),dz=-Math.cos(v.heading)
  v.a=wrapSand(v.a+dx*dt*v.speed)
  v.b=wrapSand(v.b+dz*dt*v.speed)
@@ -579,7 +605,7 @@ function landingSpray(world){
  return burst
 }
 function bigLanding(v){
- v.landing={a:v.a,b:v.b,start:time,dx:Math.sin(v.heading)*v.speed,dz:-Math.cos(v.heading)*v.speed,water:pondEdge(v.a,v.b)<0}
+ v.landing={a:v.a,b:v.b,start:time,dx:Math.sin(v.heading)*v.speed,dz:-Math.cos(v.heading)*v.speed,water:waterDepth(v.a,v.b)>0}
  v.bounce=.23
  vibrateHit([38,30,22])
  if(v.landing.water||!audio||muted)return
@@ -614,18 +640,39 @@ function showLanding(v){
  }
 }
 
-// One shared surface texture with a pale, shallow rim and broken reflections.
-function addPonds(tile){
+// Lay water at a single elevation across the low triangles. The sand hides
+// the dry part of each triangle, so even small spurs cut into the surface.
+function addPonds(tile,grid){
+ const pos=grid.attributes.position,tri=grid.index.array
+ const points=[],depths=[],uv=[],indices=[],vertices=new Map()
+ function vertex(i){
+  if(!vertices.has(i)){
+   const a=pos.getX(i),b=pos.getZ(i),depth=waterLevel-pos.getY(i)
+   vertices.set(i,points.length/3)
+   points.push(a,waterLevel,b)
+   depths.push(depth)
+   uv.push(a/36,b/36)
+  }
+  return vertices.get(i)
+ }
+ for(let i=0;i<tri.length;i+=3){
+  const a=tri[i],b=tri[i+1],c=tri[i+2]
+  if(Math.min(pos.getY(a),pos.getY(b),pos.getY(c))<waterLevel)
+   indices.push(vertex(a),vertex(b),vertex(c))
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ geometry.setAttribute('depthBelowWater',new T.Float32BufferAttribute(depths,1))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geometry.setIndex(indices)
  const surface=document.createElement('canvas')
  surface.width=surface.height=512
  const c=surface.getContext('2d')
- const water=c.createRadialGradient(245,249,44,256,256,256)
- for(const [stop,color] of [[0,'#079ddf'],[.6,'#00cdf1'],[.9,'#4df5ec'],[1,'#defeff']])water.addColorStop(stop,color)
- c.fillStyle=water;c.fillRect(0,0,512,512)
+ c.fillStyle='#b4d9ef';c.fillRect(0,0,512,512)
  c.lineCap='round'
  for(let i=0;i<125;i++){
   const a=i*137%512,b=i*i*23%511,s=4+i%14
-  c.strokeStyle=i%3?'#ffffff70':'#008ed040'
+  c.strokeStyle=i%3?'#ffffff':'#008ed040'
   c.lineWidth=2+i%3
   c.beginPath()
   c.moveTo(a-s,b)
@@ -633,15 +680,22 @@ function addPonds(tile){
   c.stroke()
  }
  const map=new T.CanvasTexture(surface)
- map.colorSpace=T.SRGBColorSpace
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ // Shade after interpolation so the pale shallows trace the actual waterline
+ // instead of outlining the triangles of the desert mesh.
  const material=new T.MeshBasicMaterial({map})
- const disc=new T.CircleGeometry(1,72).rotateX(-Math.PI/2)
- for(const [a,b,rx,rz] of ponds){
-  const m=new T.Mesh(disc,material)
-  m.position.set(a,.055,b)
-  m.scale.set(rx,1,rz)
-  tile.add(m)
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute float depthBelowWater; varying float depthAtPixel;\n'+
+   shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndepthAtPixel=depthBelowWater;')
+  shader.fragmentShader='varying float depthAtPixel;\n'+
+   shader.fragmentShader.replace('#include <map_fragment>',`
+    float glint=texture2D(map,vMapUv).r;
+    vec3 shallows=mix(vec3(.82,1.,1.),vec3(.02,.91,.87),smoothstep(0.,.086,depthAtPixel));
+    vec3 water=mix(shallows,vec3(.002,.34,.79),smoothstep(.07,.24,depthAtPixel));
+    diffuseColor.rgb=water+vec3((glint-.706)*.55);
+   `)
  }
+ tile.add(new T.Mesh(geometry,material))
 }
 
 function buggyWater(world){
@@ -679,8 +733,8 @@ function buggyWater(world){
   src.buffer=sound;src.connect(audio.destination);src.start()
  }
  function contact(v,dt){
-  const edge=pondEdge(v.a,v.b)
-  const inside=!v.air&&!v.stunt&&!v.ramp&&edge<=0
+  const depth=waterDepth(v.a,v.b)
+  const inside=!v.air&&!v.stunt&&!v.ramp&&depth>0
   const entered=inside&&!v.wet
   v.wet=inside
   if(!inside){splatter=0;return}
@@ -691,9 +745,9 @@ function buggyWater(world){
    next=0
   }
   const dx=Math.sin(v.heading),dz=-Math.cos(v.heading)
-  if(time>=next&&edge< -1.5){
+  if(time>=next&&depth>.08){
    const p=wakes[wake++%wakes.length]
-   p.a=v.a;p.b=v.b;p.start=time;p.m.visible=true;p.radius=Math.min(4.7,-edge)
+   p.a=v.a;p.b=v.b;p.start=time;p.m.visible=true;p.radius=Math.min(4.7,depth*21)
    next=time+2.6/v.speed
   }
   splatter+=dt*(62+v.speed*2.6)
@@ -716,7 +770,7 @@ function buggyWater(world){
   let n=0
   for(const p of drops){
    const t=time-p.start,y=.24+t*(p.up-15*t)
-   if(y<.055)continue
+   if(y<waterLevel)continue
    const size=p.size*(1-.65*t)
    dummy.position.set(v.a+wrapSand(p.a+p.va*t-v.a),y,v.b+wrapSand(p.b+p.vb*t-v.b))
    dummy.scale.set(size,size*(1+Math.abs(p.up-30*t)*.12),size)
@@ -728,7 +782,7 @@ function buggyWater(world){
    if(!p.m.visible)continue
    const t=(time-p.start)/.62
    if(t>=1){p.m.visible=false;continue}
-   p.m.position.set(v.a+wrapSand(p.a-v.a),.075,v.b+wrapSand(p.b-v.b))
+   p.m.position.set(v.a+wrapSand(p.a-v.a),waterLevel+.01,v.b+wrapSand(p.b-v.b))
    p.m.scale.setScalar(1.1+(p.radius-1.1)*t)
    p.m.material.opacity=.78*(1-t)
   }
