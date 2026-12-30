@@ -2,6 +2,21 @@
 const desertSize=336, desertAngle=2*Math.PI/desertSize
 const wrapSand=n=>n-desertSize*Math.round(n/desertSize)
 let desert,buggy
+// Center and radii, all inside a repeating tile and clear of the level trails.
+const ponds=[
+ [24,54,15,16],[-28,19,18,14],[-53,-42,17,11],[38,-55,21,14],
+ [137,61,22,19],[-133,75,21,20],[72,-128,23,20],[-100,-125,22,19],[-26,137,16,18]
+]
+function pondEdge(a,b){
+ a=wrapSand(a);b=wrapSand(b)
+ let edge=20
+ for(const [x,z,rx,rz] of ponds){
+  const dx=(a-x)/rx,dz=(b-z)/rz
+  if(Math.abs(dx)>3||Math.abs(dz)>3)continue
+  edge=Math.min(edge,(Math.sqrt(dx*dx+dz*dz)-1)*Math.min(rx,rz))
+ }
+ return edge
+}
 function trailDistance(a,b){
  a=wrapSand(a);b=wrapSand(b)
  return Math.min(Math.abs(a),Math.abs(b-21*Math.sin(a*desertAngle*2)),
@@ -9,14 +24,17 @@ function trailDistance(a,b){
 }
 function sandHeight(a,b,d=trailDistance(a,b)){
  if(d<=8)return 0
+ const edge=pondEdge(a,b)
+ if(edge<=0)return -.22*smoothStep(-edge/3)
  const u=a*desertAngle,v=b*desertAngle
  const swell=Math.sin(8*u+2*Math.sin(3*v))*.5+.5
  const crest=Math.cos(7*v+2*Math.sin(4*u))*.5+.5
  const t=clamp((d-8)/16)
- return t*t*(3-2*t)*(1.1+4*swell+3*crest+3.4*swell*crest)
+ return smoothStep(edge/17)*t*t*(3-2*t)*(1.1+4*swell+3*crest+3.4*swell*crest)
 }
 function sandTile(){
  const tile=new T.Group()
+ addPonds(tile)
  const grid=new T.PlaneGeometry(desertSize,desertSize,240,240).rotateX(-Math.PI/2)
  const pos=grid.attributes.position,colors=[]
  const sand=new T.Color(0xffad42),light=new T.Color(0xffdf78)
@@ -66,7 +84,7 @@ function sandTile(){
  }
  for(let i=0;i<250;i++){
   const a=wrapSand(i*127.43),b=wrapSand(i*i*11.239+27)
-  if(trailDistance(a,b)<11)continue
+  if(trailDistance(a,b)<11||pondEdge(a,b)<2.5)continue
   const base=sandHeight(a,b),s=.54+.44*(1+Math.sin(i*27))
   if(i%3){
    place(a,base+1.3*s,b,.62*s,3.5*s,.62*s,0x058b67)
@@ -162,7 +180,7 @@ function buildDesert(){
  const shadow=ball(world,0x9c512c,0,0,0,1.58,.04,2,true)
  const dust=Array.from({length:34},()=>({m:shape(world,new T.IcosahedronGeometry(1),0xffde9a,0,0,0,1,1,1,true)}))
  return {world,patches,horizon,skyCamera,pivot,car,body,tires,pole,flag,shadow,dust,
-  tracks:buggyTracks(world),extras:desertExtras(world),burst:landingSpray(world)}
+  tracks:buggyTracks(world),extras:desertExtras(world),burst:landingSpray(world),water:buggyWater(world)}
 }
 
 function startBuggy(){
@@ -172,11 +190,12 @@ function startBuggy(){
  for(const p of desert.dust)p.m.visible=false
  hero=desert.pivot
  desert.tracks.reset()
+ desert.water.reset()
  for(const item of desert.extras)item.ready=0
  desert.burst.visible=false
  buggy={a:0,b:78,height:0,speed:19,heading:0,turn:0,vy:0,pitch:0,bank:0,air:0,
   camHeight:0,spray:0,cursor:0,bounce:0,lastX:.5,idle:0,elapsed:0,flagTurn:0,
-  boost:0,ramp:null,stunt:null,landing:null}
+  boost:0,ramp:null,stunt:null,landing:null,wet:false}
 }
 function moveBuggy(dt){
  const v=buggy
@@ -219,6 +238,7 @@ function moveBuggy(dt){
  v.pitch+=(Math.atan(v.vy/v.speed)*(v.air ? .55:1)-v.pitch)*smooth
  v.bank+=((v.air?0:Math.atan(bank))-v.bank)*smooth
  v.bounce=Math.max(0,v.bounce-dt)
+ desert.water.contact(v,dt)
  desert.tracks.record(v)
 }
 function waveBuggyFlag(v,dt){
@@ -245,7 +265,7 @@ function waveBuggyFlag(v,dt){
 function buggyDust(dt,v){
  const {dust}=desert,drift=Math.abs(v.turn),wind=v.speed/35
  const dx=Math.sin(v.heading),dz=-Math.cos(v.heading)
- if(!v.air&&!v.ramp)v.spray+=dt*(10+wind*14+drift*36+(v.bounce?55:0))
+ if(!v.air&&!v.ramp&&!v.wet)v.spray+=dt*(10+wind*14+drift*36+(v.bounce?55:0))
  while(v.spray>=1){
   v.spray--
   const p=dust[v.cursor++%dust.length],side=v.cursor%2?1:-1
@@ -307,6 +327,7 @@ function driveBuggy(dt){
   Math.atan((sandHeight(v.a+1,v.b)-sandHeight(v.a-1,v.b))*.5))
  shadow.scale.set(1.62,.07,1.62)
  buggyDust(dt,v)
+ desert.water.draw(v)
  desert.tracks.draw(v)
  showDesertExtras(v)
  showLanding(v)
@@ -393,7 +414,7 @@ function buggyTracks(world){
  world.add(strip)
  let previous,cursor=0
  function record(v){
-  if(v.air||v.ramp||v.stunt){previous=null;return}
+  if(v.air||v.ramp||v.stunt||v.wet){previous=null;return}
   if(previous&&Math.hypot(wrapSand(v.a-previous.a),wrapSand(v.b-previous.b))<.39)return
   const angle=v.heading+.33*v.turn*Math.abs(v.turn)
   const dx=Math.sin(angle),dz=Math.cos(angle)
@@ -513,10 +534,10 @@ function landingSpray(world){
  return burst
 }
 function bigLanding(v){
- v.landing={a:v.a,b:v.b,start:time,dx:Math.sin(v.heading)*v.speed,dz:-Math.cos(v.heading)*v.speed}
+ v.landing={a:v.a,b:v.b,start:time,dx:Math.sin(v.heading)*v.speed,dz:-Math.cos(v.heading)*v.speed,water:pondEdge(v.a,v.b)<0}
  v.bounce=.23
  vibrateHit([38,30,22])
- if(!audio||muted)return
+ if(v.landing.water||!audio||muted)return
  // A double suspension thud with a softer, longer tail of scattering sand.
  impactSound(false)
  beep(105,36,.36)
@@ -536,7 +557,7 @@ function showLanding(v){
  const burst=desert.burst
  if(!v.landing)return
  const t=time-v.landing.start
- burst.visible=t<.72
+ burst.visible=!v.landing.water&&t<.72
  if(!burst.visible)return
  for(const m of burst.children){
   const {angle,speed,up}=m.userData
@@ -546,4 +567,126 @@ function showLanding(v){
   m.position.set(a,sandHeight(a,b)+Math.max(.1,t*(up-13*t)),b)
   m.scale.setScalar((.24+.035*up)*(1-t/.72))
  }
+}
+
+// One shared surface texture with a pale, shallow rim and broken reflections.
+function addPonds(tile){
+ const surface=document.createElement('canvas')
+ surface.width=surface.height=512
+ const c=surface.getContext('2d')
+ const water=c.createRadialGradient(245,249,44,256,256,256)
+ for(const [stop,color] of [[0,'#079ddf'],[.6,'#00cdf1'],[.9,'#4df5ec'],[1,'#defeff']])water.addColorStop(stop,color)
+ c.fillStyle=water;c.fillRect(0,0,512,512)
+ c.lineCap='round'
+ for(let i=0;i<125;i++){
+  const a=i*137%512,b=i*i*23%511,s=4+i%14
+  c.strokeStyle=i%3?'#ffffff70':'#008ed040'
+  c.lineWidth=2+i%3
+  c.beginPath()
+  c.moveTo(a-s,b)
+  c.quadraticCurveTo(a,b+4,a+s,b-1)
+  c.stroke()
+ }
+ const map=new T.CanvasTexture(surface)
+ map.colorSpace=T.SRGBColorSpace
+ const material=new T.MeshBasicMaterial({map})
+ const disc=new T.CircleGeometry(1,72).rotateX(-Math.PI/2)
+ for(const [a,b,rx,rz] of ponds){
+  const m=new T.Mesh(disc,material)
+  m.position.set(a,.055,b)
+  m.scale.set(rx,1,rz)
+  tile.add(m)
+ }
+}
+
+function buggyWater(world){
+ const count=120,drops=[],dummy=new T.Object3D()
+ const spray=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial(),count)
+ spray.frustumCulled=false
+ for(let i=0;i<count;i++)spray.setColorAt(i,new T.Color([0xffffff,0x75f2ff,0x1fc7ff][i%3]))
+ world.add(spray)
+ const ring=new T.RingGeometry(.88,1,40).rotateX(-Math.PI/2)
+ const wakes=Array.from({length:10},()=>{
+  const m=new T.Mesh(ring,new T.MeshBasicMaterial({color:0xf1ffff,transparent:true,depthWrite:false}))
+  world.add(m)
+  return {m}
+ })
+ let cursor=0,wake=0,next=0,splatter=0,sound
+ function reset(){
+  cursor=wake=next=splatter=spray.count=drops.length=0
+  for(const p of wakes)p.m.visible=false
+ }
+ function splashSound(){
+  if(!audio||muted)return
+  if(!sound){
+   const rate=audio.sampleRate
+   sound=audio.createBuffer(1,Math.ceil(rate*.56),rate)
+   const samples=sound.getChannelData(0)
+   let low=0
+   for(let i=0;i<samples.length;i++){
+    const t=i/rate,noise=Math.random()*2-1
+    low+=(noise-low)*(.035+.36*Math.exp(-t*7))
+    const hiss=.31*low+.04*noise
+    samples[i]=Math.min(1,t*38)*Math.exp(-t*8)*hiss*(1+.3*Math.sin(93*t))
+   }
+  }
+  const src=audio.createBufferSource()
+  src.buffer=sound;src.connect(audio.destination);src.start()
+ }
+ function contact(v,dt){
+  const edge=pondEdge(v.a,v.b)
+  const inside=!v.air&&!v.stunt&&!v.ramp&&edge<=0
+  const entered=inside&&!v.wet
+  v.wet=inside
+  if(!inside){splatter=0;return}
+  const landed=entered&&v.landing?.water&&time-v.landing.start<.08
+  if(entered){
+   splashSound()
+   splatter=landed?68:34
+   next=0
+  }
+  const dx=Math.sin(v.heading),dz=-Math.cos(v.heading)
+  if(time>=next&&edge< -1.5){
+   const p=wakes[wake++%wakes.length]
+   p.a=v.a;p.b=v.b;p.start=time;p.m.visible=true;p.radius=Math.min(4.7,-edge)
+   next=time+2.6/v.speed
+  }
+  splatter+=dt*(62+v.speed*2.6)
+  while(splatter>=1){
+   splatter--
+   const side=cursor%2?1:-1
+   const lateral=side*(3+Math.random()*6)
+   const forward=v.speed*(.36+.48*Math.random())
+   const up=(3+Math.random()*5)*(entered?1.36:1)*(landed?1.4:1)
+   const p=drops[cursor%count]??={}
+   cursor++
+   p.start=time
+   p.a=v.a+side*dz*1.14+dx*.85
+   p.b=v.b-side*dx*1.14+dz*.85
+   p.va=dx*forward+dz*lateral;p.vb=dz*forward-dx*lateral
+   p.up=up;p.size=.075+.185*Math.random()
+  }
+ }
+ function draw(v){
+  let n=0
+  for(const p of drops){
+   const t=time-p.start,y=.24+t*(p.up-15*t)
+   if(y<.055)continue
+   const size=p.size*(1-.65*t)
+   dummy.position.set(v.a+wrapSand(p.a+p.va*t-v.a),y,v.b+wrapSand(p.b+p.vb*t-v.b))
+   dummy.scale.set(size,size*(1+Math.abs(p.up-30*t)*.12),size)
+   dummy.updateMatrix()
+   spray.setMatrixAt(n++,dummy.matrix)
+  }
+  spray.count=n;spray.instanceMatrix.needsUpdate=true
+  for(const p of wakes){
+   if(!p.m.visible)continue
+   const t=(time-p.start)/.62
+   if(t>=1){p.m.visible=false;continue}
+   p.m.position.set(v.a+wrapSand(p.a-v.a),.075,v.b+wrapSand(p.b-v.b))
+   p.m.scale.setScalar(1.1+(p.radius-1.1)*t)
+   p.m.material.opacity=.78*(1-t)
+  }
+ }
+ return {contact,draw,reset,spray}
 }

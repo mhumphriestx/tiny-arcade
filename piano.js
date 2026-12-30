@@ -4,6 +4,9 @@ const piano=(()=>{
  const colors=['#ff3462','#ff8123','#ffca13','#1fc971','#00b9e8','#5364ff','#bc42ed']
  const offsets=[0,2,4,5,7,9,11]
  const held=new Map(),voices=new Map(),lights=new Map(),puffs=[]
+ const cheers=new Audio('crowd.wav')
+ cheers.volume=.53
+ const rewards=[]
  // Short public-domain themes, transposed for this keyboard (scores in README).
  // A dash extends the preceding note. Each string is one untimed echo challenge.
  const songs=[
@@ -126,6 +129,39 @@ const piano=(()=>{
    g.phase='turn';g.step=0;g.next=time+2
   }
  }
+ function reward(note){
+  const finish=game.round===game.song.phrases.length-1
+  const key=keys.find(k=>k.note===note)
+  game.phase='correct'
+  game.next=time+(finish?2.35:.92)
+  game.finish=finish
+  game.winTime=time
+  if(finish)playRaceClip(cheers)
+  else beep(1050,1780,.17)
+  for(let i=0;i<(finish?164:14);i++){
+   const angle=i*2.4
+   rewards.push({start:time+(finish?Math.random()*.48:0),
+    x:finish?(i%2 ? .91:.09):(key.left+key.width/2)/w,
+    y:finish ? .82:(key.top+key.length*.68)/h,
+    vx:finish?(i%2?-1:1)*(.08+Math.random()*.47):Math.cos(angle)*.19,
+    vy:finish?-1.1-Math.random()*1.05:-.58+.41*Math.sin(angle),
+    duration:finish?1.9:.85,star:!finish||i%9===0,
+    c:colors[i%colors.length],spin:Math.random()*12-6,
+    scale:(finish ? .013:.018)*(1+Math.random())})
+  }
+ }
+ function drawRewards(){
+  for(let i=rewards.length-1;i>=0;i--){
+   const p=rewards[i],t=time-p.start
+   if(t<0)continue
+   if(t>=p.duration){rewards.splice(i,1);continue}
+   p.life=p.duration-t
+   p.a=w*(p.x+p.vx*t)+Math.sin(t*10+p.spin)*w*.012
+   p.b=h*(p.y+p.vy*t+1.17*t*t)
+   p.size=Math.min(w,h)*p.scale
+   flutter(p,0)
+  }
+ }
  function answer(id,note){
   if(!game)return press(id,note)
   if(game.phase!=='turn'||held.get(id)===note)return
@@ -135,9 +171,7 @@ const piano=(()=>{
   if(!right){game.next=time;return}
   game.step++
   game.next=time+2
-  if(game.step===game.phrase.length){
-   game.phase='correct';game.next=time+.84
-  }
+  if(game.step===game.phrase.length)reward(note)
  }
  function touch(id,px,py,down=false){
   layout()
@@ -160,6 +194,8 @@ const piano=(()=>{
   release(id)
  }
  function stop(){
+  cheers.pause()
+  rewards.length=0
   for(const id of held.keys())release(id)
   lights.clear();puffs.length=0
   if(game?.phase==='sound'||game?.phase==='listen'){
@@ -248,7 +284,8 @@ const piano=(()=>{
    songButton(button,i)
   }
   for(const row of rows)rect(margin-step*.11,row.top-step*.1,size+step*.22,row.length+.2*step,step*.2,'#261059')
-  star(w*.5,cy,header*.55)
+  const jump=game?.phase==='correct'?Math.abs(Math.sin((time-game.winTime)*10)):0
+  star(w*.5,cy-jump*header*.12,header*(.55+jump*.095))
  }
  function drawKey(k){
   const {left,top,width:s,length:l,black,color,note}=k
@@ -283,7 +320,7 @@ const piano=(()=>{
   badge(title,w/2,cy*.5,Math.min(cy*.55,size*1.1),'center')
   if(!game)return
   const g=game
-  const text=g.phase==='done'?'You did it!':g.finale?'Great job!':g.phase==='correct'?'Well done!':
+  const text=g.phase==='done'||g.finish?'You did it!':g.finale?'Great job!':g.phase==='correct'?'Well done!':
    g.phase==='turn'?'Your turn!':'Listen…'
   const y=h*.954
   const panel='#342072'
@@ -320,6 +357,7 @@ const piano=(()=>{
    oval(ctx,cx-r*.63,cy,r*.9,r*.67,k.color,-.38)
   }
   ctx.globalAlpha=1
+  drawRewards()
   songStatus()
   if(!touchPlay){
    const r=clamp(h*.026,9,22)
