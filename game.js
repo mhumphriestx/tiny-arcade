@@ -692,7 +692,7 @@ function init(stage=0){
  camera.far=mode===2?roadLength+60:220
  camera.updateProjectionMatrix()
  scene.fog=mode===2?new T.Fog(0xff9797,75,roadLength-18):mode===1?new T.Fog(0xbfedff,38,136):null
- if(mode===5){piano.stop();return}
+ if(mode===5){piano.freePlay();return}
  if(mode===4)return startBuggy()
  if(mode===3)return
  if(mode===0){
@@ -799,7 +799,7 @@ document.addEventListener('mouseup',e=>{
 })
 canvas.addEventListener('mousedown',e=>{
  if(!playing||touchPlay)return
- if(mode===5&&e.button===0)piano.touch('mouse',x*w,y*h)
+ if(mode===5&&e.button===0)piano.touch('mouse',x*w,y*h,true)
  if(mode===3&&e.button===0)markerDown()
  if(mode===1&&armed&&e.button===0){firing=true;burst=3}
  if(mode)return

@@ -125,7 +125,7 @@ function contact(e){
   if(mode===0){x=px/w;y=py/h;launchShot()}
   else if(mode===3)startStroke(px,py,id)
  }else if(mode===3)drawTo(px,py,id)
- if(mode===5)piano.touch(id,px,py)
+ if(mode===5)piano.touch(id,px,py,down)
  else if(!down&&(mode===1||mode===2||mode===4)){
   // A stationary contact never owns steering.
   if(!drag&&Math.hypot(px-point.startX,py-point.startY)>4)drag={id,px:point.startX,py:point.startY}

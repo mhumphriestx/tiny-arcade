@@ -2,6 +2,17 @@
 
 **Toy Piano** plays 25 notes from middle C (C4) through C6. Tap several keys together or slide across the keyboard. In portrait, the lower notes are on the bottom row. On desktop, move the pointer and click or drag. The backing track pauses during piano play.
 
+Tap a colored musical note above the keys to start a memory round. Listen to the short phrase and echo the lit keys in order at any speed. A wrong note keeps your progress and reveals a hint. Tap the same button to hear the phrase again, or the smiling star for free play. Finish all phrases to hear the opening played straight through.
+
+The six buttons use simplified openings from public-domain scores, in order from left to right.
+
+1. **Mary Had a Little Lamb** uses the “Merrily We Roll Along” refrain from [Good Night in Carmina Yalensia](https://upload.wikimedia.org/wikipedia/commons/e/e4/Carmina_Yalensia_-_a_complete_and_accurate_collection_of_Yale_College_songs_-_with_piano_accompaniment_%28IA_carminayalensiac00garr%29.pdf#page=53).
+2. **Three Blind Mice** comes from [Alfred Moffat’s Our Old Nursery Rhymes](https://www.gutenberg.org/ebooks/61009), 1911, page 15.
+3. **Twinkle, Twinkle, Little Star** uses the opening theme of [Mozart’s K. 265, Breitkopf & Härtel edition](https://vmirror.imslp.org/files/imglnks/usimg/b/b3/IMSLP56885-PMLP55775-Mozart_Werke_Breitkopf_Serie_21_KV265.pdf).
+4. **Chopsticks** uses [Euphemia Allan’s The Celebrated Chop Waltz](https://imslp.org/wiki/The_Celebrated_Chop_Waltz_%28Allan%2C_Euphemia%29), 1877. The keyboard plays the upper part automatically.
+5. **Here We Go Round the Mulberry Bush** comes from Moffat, page 17.
+6. **Yankee Doodle** comes from Moffat, page 45.
+
 ## Android
 
 Open the hosted HTTPS site in Chrome. Tap **Parents** and wait for **Ready for offline play**. Tap **Install Tiny Arcade** if offered, or use Chrome's menu to install the app. Launch it from the home screen, then test by reopening in airplane mode. Clearing site data or Android reclaiming storage can remove offline files. Open the site online again to restore them.
