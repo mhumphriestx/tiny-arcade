@@ -7,6 +7,22 @@ const ponds=[
  [24,54,15,16],[-28,19,18,14],[-53,-42,17,11],[38,-55,21,14],
  [137,61,22,19],[-133,75,21,20],[72,-128,23,20],[-100,-125,22,19],[-26,137,16,18]
 ]
+// Choose a shore with a clear approach for each pond. Angles are quarter turns.
+const shoreRamps=ponds.map(([x,z,rx,rz],i)=>{
+ const direction=[0,1,2,0,1,3,0,3,2][i]
+ const angle=direction*Math.PI/2,radius=direction%2?rx:rz
+ const dx=Math.sin(angle),dz=-Math.cos(angle)
+ return {a:x-dx*(radius+1),b:z-dz*(radius+1),angle,dx,dz,radius}
+})
+function rampClearance(a,b){
+ a=wrapSand(a);b=wrapSand(b)
+ let nearest=20
+ for(const r of shoreRamps){
+  const x=a-r.a+6*r.dx,z=b-r.b+6*r.dz
+  if(Math.abs(x)<20&&Math.abs(z)<20)nearest=Math.min(nearest,Math.sqrt(x*x+z*z))
+ }
+ return nearest
+}
 function pondEdge(a,b){
  a=wrapSand(a);b=wrapSand(b)
  let edge=20
@@ -30,7 +46,8 @@ function sandHeight(a,b,d=trailDistance(a,b)){
  const swell=Math.sin(8*u+2*Math.sin(3*v))*.5+.5
  const crest=Math.cos(7*v+2*Math.sin(4*u))*.5+.5
  const t=clamp((d-8)/16)
- return smoothStep(edge/17)*t*t*(3-2*t)*(1.1+4*swell+3*crest+3.4*swell*crest)
+ const approach=smoothStep((rampClearance(a,b)-9)/11)
+ return approach*smoothStep(edge/17)*t*t*(3-2*t)*(1.1+4*swell+3*crest+3.4*swell*crest)
 }
 function sandTile(){
  const tile=new T.Group()
@@ -84,7 +101,7 @@ function sandTile(){
  }
  for(let i=0;i<250;i++){
   const a=wrapSand(i*127.43),b=wrapSand(i*i*11.239+27)
-  if(trailDistance(a,b)<11||pondEdge(a,b)<2.5)continue
+  if(trailDistance(a,b)<11||pondEdge(a,b)<2.5||rampClearance(a,b)<10)continue
   const base=sandHeight(a,b),s=.54+.44*(1+Math.sin(i*27))
   if(i%3){
    place(a,base+1.3*s,b,.62*s,3.5*s,.62*s,0x058b67)
@@ -195,11 +212,16 @@ function startBuggy(){
  desert.burst.visible=false
  buggy={a:0,b:78,height:0,speed:19,heading:0,turn:0,vy:0,pitch:0,bank:0,air:0,
   camHeight:0,spray:0,cursor:0,bounce:0,lastX:.5,idle:0,elapsed:0,flagTurn:0,
-  boost:0,ramp:null,stunt:null,landing:null,wet:false}
+  boost:0,ramp:null,stunt:null,landing:null,wet:false,tireWetness:0,crossingSpeed:0}
 }
 function moveBuggy(dt){
  const v=buggy
- v.heading+=v.turn*dt*(1.48-.41*v.speed/35)*(v.air ? .34:1)
+ if(v.ramp?.shore){
+  const offset=v.ramp.shore.angle-v.heading
+  v.heading+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*22)
+ }else v.heading+=v.turn*dt*(1.48-.41*v.speed/35)*(v.crossingSpeed ? .12:v.air ? .34:1)
+ // Keep a boosted jump from overshooting the bank into the next pond.
+ if(v.crossingSpeed)v.speed=clamp(v.speed,v.crossingSpeed,v.crossingSpeed+8)
  const dx=Math.sin(v.heading),dz=-Math.cos(v.heading)
  v.a=wrapSand(v.a+dx*dt*v.speed)
  v.b=wrapSand(v.b+dz*dt*v.speed)
@@ -214,6 +236,10 @@ function moveBuggy(dt){
   v.height=2*v.ramp.progress
   v.vy=v.speed*.4
   if(v.ramp.progress>=1){
+   const shore=v.ramp.shore
+   // At 26 units/s vertically the flight lasts just over two seconds.
+   // Give even the slowest drivers room to land beyond the opposite shore.
+   if(shore)v.crossingSpeed=shore.radius+4
    v.ramp=null
    v.vy=26
    v.stunt=Math.random()<.5?'Backflip!':'Barrel roll!'
@@ -230,6 +256,7 @@ function moveBuggy(dt){
    vibrateHit(24);beep(145,48,.15)
   }
   v.stunt=null
+  v.crossingSpeed=0
   v.air=0
   v.height=ground
   v.vy=v.speed*slope
@@ -239,6 +266,7 @@ function moveBuggy(dt){
  v.bank+=((v.air?0:Math.atan(bank))-v.bank)*smooth
  v.bounce=Math.max(0,v.bounce-dt)
  desert.water.contact(v,dt)
+ v.tireWetness=v.wet?1:Math.max(0,v.tireWetness-dt/3)
  desert.tracks.record(v)
 }
 function waveBuggyFlag(v,dt){
@@ -265,7 +293,7 @@ function waveBuggyFlag(v,dt){
 function buggyDust(dt,v){
  const {dust}=desert,drift=Math.abs(v.turn),wind=v.speed/35
  const dx=Math.sin(v.heading),dz=-Math.cos(v.heading)
- if(!v.air&&!v.ramp&&!v.wet)v.spray+=dt*(10+wind*14+drift*36+(v.bounce?55:0))
+ if(!v.air&&!v.ramp&&!v.wet)v.spray+=dt*(10+wind*14+drift*36+(v.bounce?55:0))*(1-.8*v.tireWetness)
  while(v.spray>=1){
   v.spray--
   const p=dust[v.cursor++%dust.length],side=v.cursor%2?1:-1
@@ -392,6 +420,7 @@ function drawDesertSky(){
 function buggyTracks(world){
  const count=360,segments=[],geo=new T.BufferGeometry()
  const pos=new T.BufferAttribute(new Float32Array(count*8*3),3)
+ const tint=new T.BufferAttribute(new Float32Array(count*8*4),4)
  const uv=[],indices=[]
  for(let i=0;i<count*2;i++){
   const j=i*4
@@ -400,6 +429,7 @@ function buggyTracks(world){
  }
  geo.setIndex(indices)
  geo.setAttribute('position',pos)
+ geo.setAttribute('color',tint)
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  const canvas=document.createElement('canvas')
  canvas.width=64;canvas.height=48
@@ -409,7 +439,7 @@ function buggyTracks(world){
  c.beginPath();c.moveTo(0,12);c.lineTo(32,30);c.lineTo(64,12);c.stroke()
  c.fillStyle='#ffe49a';c.fillRect(0,0,4,48);c.fillRect(60,0,4,48)
  const strip=new T.Mesh(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),
-  transparent:true,opacity:.56,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
+  transparent:true,vertexColors:true,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
  strip.frustumCulled=false
  world.add(strip)
  let previous,cursor=0
@@ -418,9 +448,10 @@ function buggyTracks(world){
   if(previous&&Math.hypot(wrapSand(v.a-previous.a),wrapSand(v.b-previous.b))<.39)return
   const angle=v.heading+.33*v.turn*Math.abs(v.turn)
   const dx=Math.sin(angle),dz=Math.cos(angle)
-  const next={a:v.a,b:v.b,edges:[]}
-  for(const offset of [-1.49,-.83,.83,1.49]){
-   const a=v.a-1.11*dx+offset*dz,b=v.b+1.11*dz+offset*dx
+  const next={a:v.a,b:v.b,edges:[],wet:v.tireWetness,stamp:time}
+  const halfWidth=.33+.09*v.tireWetness
+  for(const side of [-1,1])for(const edge of [side*1.16-halfWidth,side*1.16+halfWidth]){
+   const a=v.a-1.11*dx+edge*dz,b=v.b+1.11*dz+edge*dx
    next.edges.push({a,b,height:sandHeight(a,b)+.065})
   }
   if(previous)segments[cursor++%count]=[previous,next]
@@ -433,11 +464,14 @@ function buggyTracks(world){
    if(Math.hypot(wrapSand(segment[0].a-v.a),wrapSand(segment[0].b-v.b))>140)continue
    for(let side=0;side<4;side+=2)for(const sample of segment)for(let i=side;i<side+2;i++){
     const p=sample.edges[i]
+    // Tires dry over three seconds. Imprints already in the sand dry more slowly.
+    const wet=sample.wet*clamp((10-time+sample.stamp)/6)
+    tint.setXYZW(n,1-.81*wet,1-.64*wet,1+.32*wet,.56+.38*wet)
     pos.setXYZ(n++,v.a+wrapSand(p.a-v.a),p.height,v.b+wrapSand(p.b-v.b))
    }
   }
   geo.setDrawRange(0,n/4*6)
-  pos.needsUpdate=true
+  pos.needsUpdate=tint.needsUpdate=true
  }
  return {record,draw,reset(){previous=null;cursor=segments.length=0}}
 }
@@ -445,18 +479,28 @@ function buggyTracks(world){
 function desertExtras(world){
  const extras=[]
  const ramp=new T.Group(),pickup=new T.Group()
- // Opposed faces let the same jump work in either direction.
- for(const side of [-1,1]){
-  const deck=group(ramp)
+ function rampFace(parent,side,width,base,edge){
+  const deck=group(parent)
   deck.position.set(0,.96,side*2.5)
   deck.rotation.x=side*Math.atan(.4)
-  box(deck,0xff5716,0,0,0,8,.15,5.39)
+  box(deck,base,0,0,0,width,.15,5.39)
   for(const s of [-1,1]){
-   box(deck,0xffde26,s*3.77,.09,0,.42,.15,5.39,true)
-   for(let j=-1;j<=1;j++)box(deck,white,s*1.29,.09,j*1.52,2.99,.06,.45,true).rotation.y=-side*s*.49
+   box(deck,edge,s*width*.47,.09,0,width*.054,.15,5.39,true)
+   for(let j=-1;j<=1;j++)box(deck,white,s*width*.16,.09,j*1.52,width*.37,.06,.45,true).rotation.y=-side*s*.49
   }
  }
+ // Opposed faces let the same jump work in either direction.
+ for(const side of [-1,1])rampFace(ramp,side,8,0xff5716,0xffde26)
  for(let i=-4;i<=4;i++)box(ramp,0xb6351c,0,0,i,7.94,3.6-.8*Math.abs(i),1)
+ // A single blue uphill face points at the far shore.
+ const launch=new T.Group()
+ rampFace(launch,1,9,0x0065ed,0x00faff)
+ for(let i=0;i<5;i++)box(launch,0x1038a5,0,0,i+.5,8.94,3.6-.8*i,1)
+ for(const shore of shoreRamps){
+  const m=launch.clone()
+  world.add(m)
+  extras.push({m,a:shore.a,b:shore.b,jump:true,angle:shore.angle,shore,ready:0})
+ }
  const bolt=new T.Shape()
  bolt.moveTo(.1,1.22)
  for(const [a,b] of [[-.83,-.15],[-.14,-.15],[-.36,-1.23],[.86,.24],[.19,.24],[.66,1.22]])bolt.lineTo(a,b)
@@ -484,7 +528,7 @@ function desertExtras(world){
  }
  for(let i=0;i<26;i++){
   const a=wrapSand(i*93.67+33),b=wrapSand(i*i*19.76+46)
-  if(trailDistance(a,b)>15)add(a,b)
+  if(trailDistance(a,b)>15&&rampClearance(a,b)>8)add(a,b)
  }
  return extras
 }
@@ -502,7 +546,8 @@ function checkDesertExtras(v,dt){
    const along=a*Math.sin(item.angle)-b*Math.cos(item.angle)
    const across=a*Math.cos(item.angle)+b*Math.sin(item.angle)
    if(Math.abs(across)>5.3||Math.abs(along)>5)continue
-   v.ramp={progress:clamp(1-Math.abs(along)/5)}
+   if(item.shore&&(along>0||Math.cos(v.heading-item.angle)<.5))continue
+   v.ramp={progress:clamp(1-Math.abs(along)/5),shore:item.shore}
    item.ready=time+2.5
    return
   }
